@@ -8,9 +8,16 @@
 
 - İncelenen başlangıç: `ui_v2.2` @ `2c5cf2c7856b1a36fff5d8e985b48ecd9c857756`. Başlangıç testleri `102 OK`
   (bulgular test kapsamı dışındaydı).
-- Çalışma dalı: `claude/ui-v2.2-bulgu-duzeltme` (`ui_v2.2`'den). **Push yok.** Donanıma, seri porta, SSH'a,
-  Pi'ye bağlanılmadı; deploy/restart yapılmadı; firmware yürütme koduna dokunulmadı; `machine.json`
+- Çalışma dalı: `claude/ui-v2.2-bulgu-duzeltme` (`ui_v2.2`'den). Donanıma, seri porta, SSH'a, Pi'ye
+  bağlanılmadı; deploy/restart yapılmadı; firmware yürütme koduna dokunulmadı; `machine.json`
   değiştirilmedi.
+- **Push / PR — tarihsel kayıt (2026-10-19):** düzeltme turu sırasında hiçbir dal gönderilmedi; oturumun
+  `git push` denemeleri izin ayarlarınca reddedildi. O sırada `ui_v2.2` de uzak depoda yoktu.
+- **Push / PR — güncel durum (2026-10-20):** kullanıcı `ui_v2.2`'yi (`2c5cf2c`) ve bu dalı `origin`'e
+  gönderdi ve PR #1'i açtı (`claude/ui-v2.2-bulgu-duzeltme` → `ui_v2.2`;
+  https://github.com/beraT-T/Kinetic_Molding_System/pull/1). PR **açık**; birleştirme ve deploy yapılmadı.
+  Kod/test commit'lerinin son hali `95d8f2e`'dir; bu belgenin 2026-10-20 düzeltmesi onun üzerine ayrı bir
+  belge commit'idir (PR'ın güncel HEAD'i PR sayfasındadır).
 - Başlangıç çalışma ağacı korundu, commit'e eklenmedi: ` D Adaptif_Kalip_blue_pill_rs485_test/Tester_UI/ui_v2.0.py`,
   takip edilmeyen `.claude/`, `AGENTS.md`, `Adaptif_Kalip_blue_pill_rs485_bridge_usart1/`,
   `Adaptif_kalip_v5f411_U2_5motor/`, `Adaptif_kalip_v5f411_U3_4motor/`, `PMS_GOREVLERI.md`,
@@ -33,7 +40,9 @@
 | `75d683c` | `fix(v2.2)`: QML onay bağlamı, Bakım motor paneli, sonuç kuyruğu; `tests/qmlui_*.py`, `test_qml_interaction.py`, `test_texts.py` |
 | `0d82c6b` | `fix(deploy)`: `deploy_pi.sh` + `tests/test_deploy_script.py` |
 | `558dd82` | `chore(repo)`: Web_UI donanım araçları içe aktarmada çalışmaz; F401 `platformio.ini` F411 yönlendirmesi; `tests/test_repo_safety.py` |
-| (sonraki) | `docs`: bu rapor, KARARLAR K5/K11/K27 + K30–K35, GÜVENLİK §5/§9–§11, PROTOKOL_ONERI §2/§4, README'ler, CLAUDE.md, REPO_HARITASI, ARSIVLEME_ONERISI, ekran görüntüleri |
+| `ffe2c17` | `docs(v2.2)`: bu rapor, KARARLAR K5/K11/K27 + K30–K35, GÜVENLİK §5/§9–§11, PROTOKOL_ONERI §2/§4, UI README, ekran görüntüleri (`ekran_duzeltme/`) |
+| `95d8f2e` | `docs`: REPO_HARITASI, ARSIVLEME_ONERISI, kök README, CLAUDE.md |
+| (2026-10-20) | `docs`: E-stop ifadesi (kullanıcı bildirimi), kabul listesinin "YALNIZ --demo" etiketi ve sorgu testlerinin ön koşulu, push kaydı, kabul engeli KE-1 (§13). Kod değişikliği yok. |
 
 ## 3. Regresyonlar — kanıt
 
@@ -253,26 +262,35 @@ Ran 130 tests … OK          (başlangıç: 102)
   └ test_qml_interaction → qmlui_tests (ayrı süreç): Ran 11 tests … OK
 ```
 
+Kullanıcının bağımsız yerel çalıştırmasında da (2026-10-20, `95d8f2e`) 130 test geçti.
+
 Dahil: gerçek thread'li sahte seri (`SerialManager` + `loop://` + `QtTimerService`), gerçek QML etkileşimi
 (QTest fare olayları, 1920×1080, SİMÜLASYON bandı dahil/değil), QML yükleme, sahte ssh deploy, depo
 güvenliği. Repo genelinde kör test keşfi yapılmadı.
 
 ## 9. Kapsam dışı kalan protokol / donanım sınırları
 
-1. **Fiziksel/yazılımsal durdurma yok:** protokolde STOP yok, E-stop doğrulanmadı; arayüz yalnız "Bu
-   arayüzden hareket durdurulamıyor." der (GÜVENLİK §1).
+1. **Durdurma yok:** kullanıcının bildirdiğine göre mevcut makinede **fiziksel E-stop yok**; protokolde
+   host'tan erişilebilir STOP/ABORT da yok. Arayüz yalnız "Bu arayüzden hareket durdurulamıyor." der
+   (GÜVENLİK §1).
 2. **İstek kimliği yok:** PING/PONG çiti bir çıkarımdır; kesin tazelik için istek kimliği gerekir (PROTOKOL §2).
 3. **U2 hatasında yarım modül hareketi:** firmware U2 onayı olmadan U3 motorlarını zamanlar; arayüz
    önlemez, görünür kılar ve kilitler (PROTOKOL §4).
 4. **HOME referansı bağımsız doğrulanmaz** (encoder durması = "oturdu"; GÜVENLİK §3).
 5. **Gecikme sınırları hesap + simülasyon;** gerçek RS-485 zamanlaması, U2 bekleme süreleri, USB askıda
    kalma ölçülmedi.
-6. **Kayıp modül hafızası yeniden başlatmada kaybolur** (K30); `machine.json` boş.
+6. **Kayıp modül hafızası yeniden başlatmada kaybolur** (K30); `machine.json` boş → **kabul engeli KE-1** (§13).
 7. **Firmware sıralı işleme ve RS485 girişini boşaltma** varsayımı kaynaktan okundu, ölçülmedi.
 
-## 10. Demo kabul testi (kullanıcı; donanımsız `--demo`)
+## 10. Demo kabul testi — YALNIZ `--demo` MODUNDA
 
-`cd UI_v2.0_QML && venv/bin/python3 main.py --demo` (SİMÜLASYON bandı görünmeli; simülatör ~60 mm/sn):
+> **YALNIZ `--demo` MODUNDA çalıştırın.** Bu listede HOME (referans alma), MOV, ALL ve ARR komutları
+> vardır. `--demo`'da bu komutlar seri porta gitmez, yalnız simülasyon köprüsüne gider (ekranda kalıcı
+> mor SİMÜLASYON bandı ve başlıkta "SİMÜLASYON" görünmelidir; görünmüyorsa durun). Bu liste gerçek
+> makinede **uygulanmaz**: kullanıcının bildirdiğine göre makinede fiziksel E-stop yok ve §13'teki
+> kabul engelleri açık. Donanımlı kabul testleri ayrı bir karar ve güvenlik değerlendirmesi gerektirir.
+
+`cd UI_v2.0_QML && venv/bin/python3 main.py --demo` (simülatör ~60 mm/sn, 4 modül: 1–4):
 
 1. Bağlan → Modülleri bul → 4 modül; şerit "Referans alınmadı…"; Bakım'da karolar "referans yok".
 2. Bakım → Motor 2 hücresine dokun → panel "Modül 1 / Motor 2" → "Motor 2'ye referans al" → onay →
@@ -286,17 +304,39 @@ güvenliği. Repo genelinde kör test keşfi yapılmadı.
 5. STL Kontrol → bir STL yükle → "Referans al" (bütün modüller) bitsin → Hedef modül 1 →
    "Seçili modüle uygula" onayı açıkken Bakım'da Modül 2 karosuna dokun → STL Kontrol'e dön: onay
    kapalı, `ARR` yok.
-6. Terminalde aynı `GETPOS:01:3` iki kez hızla → ikincisi "Aynı sorgu zaten sırada"; art arda 5 farklı
-   sorgu → 5.'si "Bekleyen sorgu sınırı (4) dolu…".
-7. "Bağlantıyı kes" → Bakım'da etiket "Son bilinen", değerler "—" (bağlantı yokken ölçüm iddiası yok) →
+6. **Aynı sorgunun ikinci kez reddedilmesi — ön koşul: ilk sorgu HÂLÂ BEKLİYOR olmalı.** Demo'da var
+   olan modüllere sorgular ~0,1 sn'de cevaplanır; bu yüzden olmayan bir modül kullanın: terminale
+   `GETPOS:09:3` (demo'da Modül 9 yok → cevap gelmez, istek ~2,8 sn bekler) → Gönder; **2,8 sn dolmadan**
+   aynı komutu tekrar gönderin (giriş alanı kabulde temizlenir; komutu panodan yapıştırıp Enter
+   kullanın) → "Aynı sorgu zaten sırada: GETPOS:09:3.". İlk sorgu tamamlandıktan sonra aynı sorgunun
+   yeniden kabul edilmesi (veya var olan modüle hızlı cevaplanan sorgunun tekrarının kabulü) **hata
+   değildir**.
+7. **Bekleyen sorgu sınırı (4) — ön koşul: önceki 4 sorgu HÂLÂ BEKLİYOR olmalı.** Beş farklı cevapsız
+   sorgu (`GETPOS:09:1`, `:2`, `:4`, `:5`, `:6`) ilkinden sonraki ~2,8 sn içinde gönderilirse 5.'si
+   "Bekleyen sorgu sınırı (4) dolu…" ile reddedilir. Elle bu hıza ulaşılamazsa sorgular sırayla
+   tamamlanır ve hepsi kabul edilir — bu da **hata değildir** (simülatörde 2 sn arayla gönderilen beşi de
+   kabul edildi). Sınır ve çift dokunma otomatik testlerde doğrulanır:
+   `test_review_regressions.SupervisionUnderQueryLoadTest` (`test_double_tap_same_query_sent_once`,
+   1/4/16 modül).
+8. "Bağlantıyı kes" → Bakım'da etiket "Son bilinen", değerler "—" (bağlantı yokken ölçüm iddiası yok) →
    "Bağlan" → "Modülleri bul" → durum okununca "Ölçülen"; şerit yine "Referans alınmadı" (referans düştü,
    hareket kendiliğinden sürdürülmedi).
-8. Bakım ekranında hiçbir buton/metin hücre veya panel dışına taşmıyor; Kılavuz tam okunuyor.
-9. Arıza/pencere kuyruğu görsel turu (donanımsız, ekran görüntüsü):
+9. Bakım ekranında hiçbir buton/metin hücre veya panel dışına taşmıyor; Kılavuz tam okunuyor.
+10. Arıza/pencere kuyruğu görsel turu (donanımsız, ekran görüntüsü):
    `QT_QPA_PLATFORM=offscreen venv/bin/python3 tests/qml_load_check.py --shots /tmp/tur` → `07_ariza_sonuc`,
    `09_bakim_ariza_sonrasi`: ARIZA penceresi sonraki mesajla ezilmiyor.
 
-## 11. Fiziksel panelde doğrulanacaklar (Pi, 15,6" 1080p dokunmatik)
+## 11. Panel arayüz kontrolleri — önce simülasyonda (`--demo`)
+
+Bu kontroller arayüzü (yerleşim, yazı tipi, dokunma, metin) doğrular; **hareket doğrulaması değildir.**
+Hepsi önce `--demo` ile yapılır; gerçek modüllere komut gitmez (SİMÜLASYON bandı görünür olmalı).
+
+**A. Mac'te (`main.py --demo`) ve offscreen 1920×1080 görüntülerle** (`tests/qml_load_check.py --shots <klasör>`):
+§10'daki adımlar ve aşağıdaki B listesinin görsel kısmı (taşma, kesik metin, sebep satırları).
+
+**B. Pi panelinde, yine `--demo` ile** (15,6" 1080p dokunmatik; uygulamayı kiosk ortamında
+`main.py --fullscreen --demo` ile başlatın; başlatma yöntemi Pi kurulumunuza bağlıdır, ayrı çalışma
+ağacı önerisi `ILERLEME.md` §8 adım 2–3; `--demo` seri port açmaz):
 
 1. Bakım ekranı DejaVu Sans ile: motor hücreleri, modül karosu "referans yok" iki satır, Kılavuz,
    "Son bilinen" etiketi taşmıyor (offscreen Mac ölçümü %12 pay bıraktı).
@@ -306,7 +346,12 @@ güvenliği. Repo genelinde kör test keşfi yapılmadı.
 5. "Son bilinen" amber etiketi parlamada okunuyor mu.
 6. Ana ekran "CEVAP VERMEYEN (bu oturumda görülmüş)" satırı uzun listede kesiliyorsa tam metin
    durum şeridinde/alarm listesinde var mı.
-7. Önceki PANELDE TEST listesi (`ILERLEME.md` §6) geçerliliğini korur.
+7. Önceki PANELDE TEST listesi (`ILERLEME.md` §6) de önce `--demo` ile uygulanır (oradaki BAŞLA/onay
+   çift dokunma maddesi HOME/ARR başlatır: **yalnız `--demo`**).
+
+**C. Gerçek donanımla** yapılacak kontroller bu listenin kapsamında değildir; §13'teki kabul engelleri
+kapanmadan ve fiziksel durdurma/enerji ayırma düzeni yetkin kişilerce değerlendirilmeden yapılmaz
+(kullanıcının bildirdiğine göre makinede fiziksel E-stop yok).
 
 ## 12. Gerçek donanım öncesi açık kararlar
 
@@ -315,10 +360,36 @@ güvenliği. Repo genelinde kör test keşfi yapılmadı.
 3. **K32–K35** onay bağlamı, motor paneli, gözetim önceliği/sorgu sınırı (4), yazma takılmasında
    bağlantı düşürme (1,5 sn) — değerler donanımda ölçülmeli.
 4. **K3/K4** `config/machine.json` `expected_modules` ve `firmware_variant` — gerçek kurulumdan
-   kullanıcı yazmalı (arayüz uydurmaz; boşken yeniden başlatmada eksik modül fark edilemez).
-5. Fiziksel durdurma / enerji ayırma düzeni ve prosedürü (yetkin değerlendirme; GÜVENLİK §1–§2).
+   kullanıcı yazmalı (arayüz uydurmaz). `expected_modules` boşken kabul engeli: **KE-1** (§13).
+5. Kullanıcının bildirdiğine göre mevcut makinede **fiziksel E-stop yok**: durdurma ve enerji ayırma
+   düzeni ve prosedürü yetkin değerlendirmeyle belirlenmeli (GÜVENLİK §1–§2).
 6. Firmware: istek kimliği, U2 hatasında davranış (PROTOKOL §2, §4) — atomiklik garanti edilemez.
 7. Sahadaki RS-485 köprüsünün hangi sürüm olduğu (USART2 v4.x mi, USART1 v4.2 mi) ve F411
    klasörlerinin Git'e eklenmesi (`REPO_HARITASI.md`).
 8. `deploy_pi.sh` ilk kullanımda `DEPLOY_BRANCH=ui_v2.0` ve beklenen commit elle verilmeli; kiosk'un
    `ui_v2.2`'ye ne zaman alınacağı kullanıcı kararı.
+
+## 13. Kabul engelleri (gerçek donanımla kabul / işletmeye almadan önce kapatılmalı)
+
+### KE-1 — `expected_modules` boşken yeniden başlatmada kayıp modül tespit edilemez
+
+- **Durum:** AÇIK (kabul engeli).
+- **Ne:** `config/machine.json` `expected_modules` boş (`null`) iken uygulama yeniden başlatılırsa, önceki
+  oturumda görülmüş ama artık cevap vermeyen bir modül **tespit edilemez**. Oturum hafızası (K30) yalnız
+  uygulama açıkken tutulur; yeniden başlatınca sıfırlanır. Tarama yalnız cevap veren modülleri bulur ve
+  BAŞLA, Referans al ve şekil uygulama bu daralmış listeyle **çalışabilir**. Arayüzün tek uyarısı, durum
+  şeridindeki "Beklenen modül listesi yapılandırılmadı" ve BAŞLA onayında bulunan modüllerin listesidir;
+  bu, operatörün listeyi kendisinin karşılaştırmasına dayanır ve **hareketi engellemez**.
+- **Neden kabul engeli:** tek parça membranda bir modülün sessizce kapsam dışında kalması, operatörün
+  fark etmediği yarım bir şekil uygulaması demektir.
+- **Kapatma koşulu (biri):** (a) kullanıcı gerçek kurulumdaki modül listesini `config/machine.json`
+  `expected_modules`'a yazar; o zaman eksik modül BAŞLA'yı "Beklenen modüller eksik: …" ile kilitler
+  (otomatik test: `test_supervision.ExpectedModulesTest`); **veya** (b) K30 kalıcı hafıza seçeneği
+  karara bağlanıp uygulanır ve test edilir. Arayüz listeyi kendisi uydurmaz ve doldurmaz.
+- **Kapatma doğrulaması (önce `--demo`):** demo'da 1–4 numaralı modüller vardır. `expected_modules`'a
+  geçici olarak demo'da olmayan bir modülü de yazıp (ör. `[1, 2, 3, 4, 5]`) uygulamayı yeniden başlatın,
+  bağlanıp modülleri bulun → BAŞLA kapalı ve sebebi "Beklenen modüller eksik: 5." olmalı (simülatörde
+  doğrulandı). Deneme bitince dosyayı gerçek kurulum listesine geri getirin. Not: bu kilit yalnız
+  BAŞLA'yı kapatır; "Referans al" eksik modülü kapsamaz ama bulunan modüller için açık kalır.
+- İlgili belgeler: `GUVENLIK_ACIK_KONULAR.md` §10, `KARARLAR.md` K3/K30.
+

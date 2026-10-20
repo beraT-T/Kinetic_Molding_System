@@ -174,7 +174,10 @@ Ana fikir: **arayüz bilmediği bir şeyi bildiğini iddia etmez.** Gerekçeler/
 - **Veri yaşı:** `data_stale_s(N) = max(10, 2×N×2,8 sn)`; aşılınca şerit "Güncel makine durumu
   bilinmiyor." En kötü alarm gecikmesi: aşağıda (STAT poll bölümü).
 - **`config/machine.json`:** `expected_modules`, `firmware_variant` (`null` = yapılandırılmadı →
-  muhafazakâr: BAŞLA onayında modüller listelenir; U2ERR'de motor no belirlenmez).
+  muhafazakâr: BAŞLA onayında modüller listelenir; U2ERR'de motor no belirlenmez). **Kabul engeli
+  KE-1:** `expected_modules` boşken uygulama yeniden başlatılırsa kayıp modül tespit EDİLEMEZ; liste
+  gerçek kurulumdan kullanıcıca yazılmadan gerçek donanımla kabul yapılmaz (uydurma).
+- **Durdurma:** kullanıcının bildirdiğine göre mevcut makinede fiziksel E-stop YOK; protokolde STOP yok.
 - **Metin:** "Bu arayüzden hareket durdurulamıyor." (talimat/anahtar adı uydurma);
   "Referans alma tamamlandı (firmware bildirimi)"; "hedefe ulaştı" ≠ güvenli erişim.
   "doğrulandı / güvenli / durdu" kanıtsız kullanılmaz (`tests/test_texts.py` denetler).

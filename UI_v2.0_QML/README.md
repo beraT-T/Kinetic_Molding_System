@@ -5,7 +5,8 @@ Pi 5'te akıcı (Qt Quick scene-graph'ı GPU ile çizer). Protokol **v5.1** (fir
 
 > **v2.2 ana fikir:** arayüz bilmediği bir şeyi bildiğini iddia etmez. Ayrıntı ve gerekçeler:
 > `docs/v2.2/` (GOREV, INCELEME, KARARLAR, ILERLEME, PROTOKOL_ONERI_v5.2, GUVENLIK_ACIK_KONULAR).
-> **Bu arayüzden hareket durdurulamaz** (protokolde STOP yok; fiziksel durdurma değerlendirilmedi).
+> **Bu arayüzden hareket durdurulamaz** (protokolde STOP yok; kullanıcının bildirdiğine göre mevcut
+> makinede fiziksel E-stop yok).
 
 ## Özellikler
 
@@ -37,6 +38,9 @@ Pi 5'te akıcı (Qt Quick scene-graph'ı GPU ile çizer). Protokol **v5.1** (fir
 `config/machine.json`: `expected_modules` (takılı modüller) ve `firmware_variant` (`"v5.1"` /
 `"v5f411"`). `null` = yapılandırılmadı → arayüz varsayım yapmaz (BAŞLA onayında bulunan modüller
 tek tek listelenir; `U2ERR`'de motor numarası belirlenmez). Bkz. `docs/v2.2/KARARLAR.md` K3/K4.
+**Kabul engeli KE-1:** `expected_modules` boşken uygulama yeniden başlatılırsa, önceki oturumda görülüp
+artık cevap vermeyen modül tespit edilemez ve hareket bulunan modüllerle sürebilir. Gerçek donanımla
+kabulden önce listeyi kullanıcı gerçek kurulumdan yazmalıdır (`docs/v2.2/DUZELTME_TURU.md` §13).
 
 ## Çalıştırma
 

@@ -8,8 +8,8 @@
 ## 1. Fiziksel durdurma ve enerji ayırma (Bulgu 2)
 
 - **Bilinenler:** Protokol v5.1'de (v5 ve v5f411 firmware) host'tan erişilebilir STOP/ABORT
-  komutu yok. Firmware'deki `mStopAll()` yalnız açılışta çağrılan iç fonksiyondur. Kullanıcıdan
-  gelen bilgiye göre fiziksel acil durdurma (E-stop) yok.
+  komutu yok. Firmware'deki `mStopAll()` yalnız açılışta çağrılan iç fonksiyondur.
+  **Kullanıcının bildirdiğine göre mevcut makinede fiziksel E-stop yok.**
 - **Bilinmeyenler (incelenmedi):** motor besleme devresi, kesme elemanı ve yeri, depolanmış
   enerji, enerji kesildiğinde aktüatörlerin mekanik davranışı (geri kayma, yük altında konum),
   enerji dönüşünde motorların davranışı, bu işlemlerin bütün 144 aktüatöre etkisi.
@@ -105,7 +105,7 @@ göndermez, **komutu tekrar etmez**, bağlantıyı düşürür (LINK + SYNC). Ge
 bildirimleri yok sayılır. Yeniden bağlanınca durum okunana kadar hareket kilitlidir. Gerçek USB
 askıda kalma davranışı ölçülmedi.
 
-## 10. Kayıp modül ve yeniden başlatma (2026-10-19 inceleme bulgu 3)
+## 10. Kayıp modül ve yeniden başlatma (2026-10-19 inceleme bulgu 3) — KABUL ENGELİ KE-1
 
 Bu oturumda görülmüş bir modül cevap vermezse (bağlantı kesilip yeniden kurulsa da) kapsam
 sessizce daraltılmaz: COMM kaydı açılır, bütün hareket kilitli kalır. **Sınır:** bu hafıza
@@ -114,6 +114,9 @@ uygulama yeniden başlayınca sıfırlanır (kalıcılık kararı K30, ONAY BEKL
 **fark edemez**; yalnız BAŞLA onayında "beklenen liste yapılandırılmadı" uyarısı ve bulunan
 modüllerin listesi gösterilir. Gerçek kurulum listesi kullanıcı tarafından yazılmalıdır (arayüz
 uydurmaz).
+**KABUL ENGELİ (KE-1, AÇIK):** `expected_modules` boşken uygulama yeniden başlatılırsa kayıp modül
+tespit edilemez ve hareket bulunan modüllerle sürebilir; bu durum kapanmadan gerçek donanımla kabul
+yapılmaz. Kapatma koşulu ve doğrulaması: `DUZELTME_TURU.md` §13.
 
 ## 11. Testlerin söyledikleri ve söylemedikleri
 
