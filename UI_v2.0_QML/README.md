@@ -1,4 +1,4 @@
-# UI v2.2 — PySide6 + QML (Raspberry Pi optimize)
+# UI v2.3 — PySide6 + QML (Raspberry Pi optimize)
 
 Tek Python süreci: QML arayüz + seri port + STL interpolasyonu. Flask/tarayıcı yok →
 Pi 5'te akıcı (Qt Quick scene-graph'ı GPU ile çizer). Protokol **v5.1** (firmware v5 / v5f411).
@@ -11,16 +11,20 @@ Pi 5'te akıcı (Qt Quick scene-graph'ı GPU ile çizer). Protokol **v5.1** (fir
 ## Özellikler
 
 - Bağlan / port seç / modül tara (PING 01–16)
+- **v2.3 Proje / parça:** çok parçalı kalıp için proje = ad + parça listesi (parça no serbest metin,
+  ör. P-01, A3). Parçalar USB bellekten veya dosyadan eklenir; STL proje klasörüne kopyalanır
+  (`~/kalip_projeler`). Ana sayfada parçaya dokununca o parça yüklenir. Ekran klavyesi (TextPad)
+  proje adı, parça no ve terminal komutu için. Ayrıntı: `docs/v2.3/NOTLAR.md`.
 - STL yükle → 12×12 grid (algoritma v2.0 ile aynı; doldurulan/kırpılan hücre ve en büyük komşu
   farkı gösterilir) — yükleme **atomik**: dosya adı ve hedefler yalnız başarılı hesaplamada birlikte
 - Model hedef haritası + 3D önizleme (**model hedefleri — ölçülen konum değildir**), haritaya
   dokununca modül ayrıntısı (hedef + son ölçüm)
-- Üretim (BAŞLA: gerekirse önce referans, sonra şekil), Referans al, Seçili modüle uygula
+- Üretim (BAŞLA: gerekirse önce referans, sonra şekil), Referans al (v2.3: "Seçili modüle uygula" kaldırıldı)
 - Bakım / Motor testi: Ölçülen ≠ Hedef, veri yaşı ("Son bilinen" = güncel doğrulanmamış), motora
   dokununca motor paneli (tuş takımı + "Motor X'e referans al" + kapalı eylemin tam sebebi), onaylı
   hareket; panel/onay açılıştaki modül ve oturuma bağlıdır, bağlam değişirse kapanır
 - Kalıcı alarm listesi ("Uyarıyı gördüm" kaydı silmez), durum şeridinde veri yaşı
-- Haberleşme günlüğü + terminal (aynı hareket yetkisinden geçer; SETID kilitli)
+- TERMİNAL (ana sayfada solda dar-uzun sütun; aynı hareket yetkisinden geçer; SETID kilitli)
 
 ## Mimari (backend/)
 
@@ -34,6 +38,8 @@ Pi 5'te akıcı (Qt Quick scene-graph'ı GPU ile çizer). Protokol **v5.1** (fir
 | `sim_bridge.py` | Donanımsız U3 simülatörü (`--demo` ve testler; hata enjeksiyonu) |
 | `timers.py` | Enjekte edilebilir saat (gerçek: QTimer; test: elle ilerletilen sahte saat) |
 | `stl_interpolator.py` | STL → 12×12 (trimesh + scipy), 10–590 mm güvenlik marjı |
+| `projects.py` | v2.3 proje/parça deposu (atomik `proje.json`, STL kopyası, Türkçe büyük/küçük duyarsız parça no) |
+| `usb_media.py` | v2.3 USB içe aktarma: lsblk + `udisksctl mount -o ro` / `unmount` (enjekte edilebilir komut çalıştırıcı) |
 
 `config/machine.json`: `expected_modules` (takılı modüller) ve `firmware_variant` (`"v5.1"` /
 `"v5f411"`). `null` = yapılandırılmadı → arayüz varsayım yapmaz (BAŞLA onayında bulunan modüller

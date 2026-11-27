@@ -128,8 +128,17 @@ home bitmeden hareket komutu göndermek sıfır referansını bozar.
   hızlandırmalı. `main.py` → `backend/controller.py` (QML köprüsü) + `link.py` (tek seri
   yönetici) + `protocol.py` + `serial_manager.py` + `hmi_config.py` + `stl_interpolator.py`;
   `qml/` arayüz. Protokol v5.1. Çalıştırma: `python3 main.py [--fullscreen] [--demo]`.
-  Ayrıntı: `UI_v2.0_QML/README.md`. Branch: `ui_v2.0` (kiosk), `ui_v2.2` (v2.2 turu, henüz
-  deploy edilmedi).
+  Ayrıntı: `UI_v2.0_QML/README.md`. Branch: `ui_v2.0` (kiosk), `ui_v2.2` (v2.2 turu),
+  `claude/ui-v2.2-bulgu-duzeltme` (PR #1), `ui_v2.3` (v2.3: proje/parça + USB; henüz deploy
+  edilmedi).
+- **v2.3 (proje/parça + USB):** model artık bir PROJE içindeki PARÇA'dan gelir
+  (`backend/projects.py`; kök `~/kalip_projeler`, `KALIP_PROJECTS_DIR` ile değişir). Parça no serbest
+  metin (proje içinde benzersiz, Türkçe büyük/küçük duyarsız); STL proje klasörüne **kopyalanır**;
+  `proje.json` atomik yazılır. Parça seçmek = atomik model yükleme (işlem/yükleme sürerken kapalı).
+  USB içe aktarma `backend/usb_media.py`: lsblk → `udisksctl mount -o ro` (salt okunur) → .stl tara →
+  kopyala → `udisksctl unmount`. Ekran klavyesi `qml/TextPad.qml` (Türkçe I/ı, İ/i; Qt
+  VirtualKeyboard YOK - K13). Ana sayfa: solda dar-uzun TERMİNAL, "Seçili modüle uygula" YOK.
+  Kararlar: `UI_v2.0_QML/docs/v2.3/NOTLAR.md`.
 - STL interpolasyonu: trimesh + scipy `LinearNDInterpolator`, merkez 300mm'ye offset,
   **10–590 mm clip** (güvenlik marjı — aşağıya bak). v2.2: doldurulan/kırpılan hücre sayısı ve
   en büyük komşu farkı operatöre gösterilir (algoritma aynı).
@@ -140,7 +149,7 @@ Ana fikir: **arayüz bilmediği bir şeyi bildiğini iddia etmez.** Gerekçeler/
 `UI_v2.0_QML/docs/v2.2/` (INCELEME, KARARLAR K1–K29, GUVENLIK_ACIK_KONULAR, PROTOKOL_ONERI_v5.2).
 
 - **Tek hareket yetkisi:** `controller._authorize_motion()` / `_block_reason()`. Üretim,
-  "Referans al", "Seçili modüle uygula", Bakım butonları, doğrudan slotlar (`moveMotor`,
+  "Referans al", "Seçili modüle uygula" (v2.3: arayüzde yok, backend yolu `startSendSelected` korunur), Bakım butonları, doğrudan slotlar (`moveMotor`,
   `allToValue`, `homeSlave`, `homeMotor`) ve **terminal** hep buradan geçer. Reddedilirse sebep
   operatöre gösterilir; butonlar `app.*BlockReason` ile kapanır. Yeni hareket yolu eklerken
   buradan geçir. Terminal: `PING/STAT/GETPOS/GETID` serbest, `ARR/ALL/MOV/HOME` yetkili,
@@ -290,6 +299,14 @@ Arayüz gerçek panelde çalışıyor: **Pi 5, Raspberry Pi OS Lite 64-bit (Trix
    Ayni model panel takasinda VID:PID ayni oldugu icin tek kural ikisini de kapsar; her takasta
    kiosk otomatik yenilenip touch dogru eslenir. (udev'den dogrudan uzun systemctl yerine
    oneshot service kullanildi.)
+
+7. **USB bellek OTOMATİK BAĞLANMAZ** (Lite, masaüstü yok) → dosya seçici belleği görmez.
+   v2.3 uygulama `udisks2` ile kendisi bağlar (Pi'de kurulu: `udisks2 2.10.1`). Kiosk tty1'de AKTİF
+   oturum olduğu için polkit parolasız izin verir; SSH oturumundan `udisksctl mount` "Not authorized"
+   döner (beklenen). Elle: `sudo mount -o ro,uid=$(id -u),gid=$(id -g) /dev/sda1 /media/usb`
+   (`sudo mkdir` ile kullanıcı klasörü OLUŞTURMA - sahibi root olur).
+8. **Proje klasörü yazılabilir olmalı:** ileride read-only overlayfs açılırsa `~/kalip_projeler`
+   yazılabilir ayrı bir bölüme taşınmalı (`KALIP_PROJECTS_DIR`).
 
 ### Uzaktan doğrulama sınırı (donanım-döngüsü gibi)
 SSH ile DOĞRULANABİLİR: QML yükleniyor mu, import/traceback, binding uyarısı, uygulama ayakta mı.
