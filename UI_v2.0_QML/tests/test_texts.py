@@ -32,7 +32,9 @@ class OldTextsGoneTest(unittest.TestCase):
                  "Tum moduller hedef pozisyonda", "Encoder kablosunu ve mekanigi",
                  "Once bir STL yukleyip", "Islem kesildi",
                  # inceleme 2026-10-19: kisaltma/jargon yerine acik ifade
-                 "Ref.", "ref. yok"]
+                 "Ref.", "ref. yok",
+                 # v2.3: amator duran ad ve kaldirilan test butonu
+                 "HABERLEŞME GÜNLÜĞÜ", "Seçili modüle uygula"]
 
     def test_forbidden_texts_absent(self):
         lits = []
@@ -62,10 +64,12 @@ class RequiredTextsTest(unittest.TestCase):
         "TesterPage.qml": ["Kılavuz", "Seçili modülün durumunu sorgula", "9 motoru 300 mm'ye götür",
                            "Ölçülen", "Hedef"],
         "Main.qml": ["Bakım / Motor testi", "SİMÜLASYON"],
-        "Terminal.qml": ["HABERLEŞME GÜNLÜĞÜ", "Günlüğü temizle"],
+        "Terminal.qml": ["TERMİNAL", "Günlüğü temizle", "Klavye"],
         "Header.qml": ["Portları yenile"],
-        "MainPage.qml": ["MODEL HEDEFLERİ — ölçülen konum değildir", "Vazgeç"],
-        "Surface3D.qml": ["STL Seç ile dosya seçin."],
+        "MainPage.qml": ["MODEL HEDEFLERİ — ölçülen konum değildir", "Vazgeç", "Projeler"],
+        "ProjectPanel.qml": ["USB'den parça ekle", "USB'yi çıkar", "Yeni proje", "Kapat"],
+        "TextPad.qml": ["Boşluk", "Sil", "Vazgeç"],
+        "Surface3D.qml": ["Projeler'den bir parça seçin."],
         "Theme.js": ["Hedefe ulaştı", "Durum bilinmiyor"],
     }
 

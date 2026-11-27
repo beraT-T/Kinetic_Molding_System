@@ -80,26 +80,14 @@ class DialogContextTest(unittest.TestCase):
         self.assertNotIn("HOME:02:03", sent)
         self.assertFalse([c for c in sent if c != "HOME:01:03"], sent)
 
-    def test_send_selected_confirm_bound_to_shown_module(self):
+    def test_send_selected_button_removed(self):
+        # v2.3: "Seçili modüle uygula" ana sayfadan kaldirildi (kullanici karari);
+        # bir modulu tek basina uygulamak Bakim ekraninin isi.
         u = ready()
-        self.assertEqual(u.c.currentSlaveId, 1)
         u.tab(0)
-        u.tap("btnSendSelected")
-        dlg = u.must("mainConfirm")
-        self.assertTrue(u.shown(dlg))
-        self.assertIn("Modül: 1", dlg.property("message"))
-        u.tab(1)
-        u.tap("modTile_2")
-        self.assertEqual(u.c.currentSlaveId, 2)
-        u.tab(0)
-        m = u.r.mark()
-        acc = u.must("mainConfirm_accept")
-        if u.shown(acc):
-            self.assertIn("Modül: 1", dlg.property("message"))
-            u.tap(acc)
-        u.run_s(1)
-        sent = motion(u.r.sent_since(m))
-        self.assertFalse([c for c in sent if c.startswith("ARR:02")], sent)
+        self.assertIsNone(u.find("btnSendSelected"))
+        self.assertTrue(u.shown(u.must("btnStart")))
+        self.assertTrue(u.shown(u.must("btnHomeAll")))
 
     def test_start_confirm_invalidated_when_module_list_changes(self):
         u = UiRig(modules=(1, 2, 3))
@@ -261,7 +249,118 @@ class OperatorFeedbackTest(unittest.TestCase):
         self.assertEqual(u.c.statusInfo["level"], 2)
 
 
-class NoQmlWarningsTest(unittest.TestCase):
+# ---------------------------------------------------------------------------
+# v2.3: ana sayfa yerlesimi, proje/parca akisi, ekran klavyesi
+# ---------------------------------------------------------------------------
+class MainLayoutV23Test(unittest.TestCase):
+    def _check(self, demo):
+        u = UiRig(modules=(1, 2), demo=demo)
+        u.r.setup()
+        u.tab(0)
+        u.pump(10)
+        u.render()
+        W, H = 1920, 1080
+        term = u.must("mainTerminal")
+        tx, ty, tw, th = u.scene_rect(term)
+        card = u.must("projectCard")
+        cx, cy, cw, ch = u.scene_rect(card)
+        self.assertLess(tx, 40, "terminal en solda degil")
+        self.assertLessEqual(tw, 400, "terminal dar degil")
+        self.assertGreater(th, 0.55 * (H - ty), "terminal uzun degil")
+        self.assertLess(tx + tw, cx, "terminal proje kartiyla cakisiyor")
+        hm = u.must("heatmap")
+        self.assertGreaterEqual(hm.width(), 400 if demo else 440, "harita buyumedi")
+        for name in ("btnStart", "btnHomeAll", "btnProjects", "terminalInput", "terminalSend",
+                     "terminalKeyboard"):
+            x, y, w, h = u.scene_rect(u.must(name))
+            self.assertTrue(x >= 0 and y >= 0 and x + w <= W and y + h <= H, (name, x, y, w, h))
+        self.assertGreaterEqual(u.must("btnProjects").height(), 80)
+        self.assertGreaterEqual(u.must("btnStart").height(), 132)
+        return u
+
+    def test_layout_real_panel(self):
+        u = self._check(demo=False)
+        out = os.environ.get("QMLUI_SHOTS")
+        if out:
+            u.grab(os.path.join(out, "ana_1920x1080.png"))
+
+    def test_layout_with_simulation_band(self):
+        u = self._check(demo=True)
+        out = os.environ.get("QMLUI_SHOTS")
+        if out:
+            u.grab(os.path.join(out, "ana_1920x1080_simulasyon.png"))
+
+
+class ProjectFlowTest(unittest.TestCase):
+    def type(self, u, text):
+        for ch in text:
+            u.tap("textKey_" + ch)
+
+    def test_create_project_and_select_part_by_touch(self):
+        from support import write_box_stl, tmpdir, pump_events
+        os.environ["KALIP_PROJECTS_DIR"] = tmpdir()
+        u = UiRig(modules=(1,))
+        u.tab(0)
+        u.tap("btnProjects")
+        self.assertTrue(u.shown(u.must("projectPanel")))
+        u.tap("projectNew")
+        pad = u.must("textPad")
+        self.assertTrue(u.shown(pad))
+        self.type(u, "KALIP-1")
+        self.assertEqual(pad.property("entry"), "KALIP-1")
+        u.tap("textAccept")
+        self.assertFalse(u.shown(pad))
+        self.assertEqual(u.c.projectName, "KALIP-1")
+        src = write_box_stl(os.path.join(tmpdir(), "kubbe.stl"))
+        self.assertEqual(u.c.addPart(src, "P-01"), "")
+        self.assertTrue(pump_events(lambda: not u.c.projectBusy))
+        u.pump()
+        u.tap("projectClose")
+        self.assertFalse(u.shown(u.must("projectPanel")))
+        u.tap("partChip_0")
+        self.assertTrue(pump_events(lambda: u.c.modelState == "ready"))
+        self.assertEqual(u.c.partNo, "P-01")
+        u.pump()
+        self.assertIn("P-01", u.must("modelInfoLine").property("text"))
+
+    def test_duplicate_project_name_blocks_accept(self):
+        from support import tmpdir
+        os.environ["KALIP_PROJECTS_DIR"] = tmpdir()
+        u = UiRig(modules=(1,))
+        u.c.createProject("A1")
+        u.tab(0)
+        u.tap("btnProjects")
+        u.tap("projectNew")
+        self.type(u, "A1")
+        self.assertFalse(u.must("textAccept").isEnabled())
+        u.tap("textCancel")
+        self.assertEqual(len(u.c.projects), 1)
+
+
+class TextPadTest(unittest.TestCase):
+    def test_turkish_lowercase_and_terminal_send(self):
+        u = ready(modules=(1,))
+        u.tab(0)
+        u.tap("terminalKeyboard")
+        pad = u.must("textPad")
+        self.assertTrue(u.shown(pad))
+        u.tap("textCase")                      # kucuk harf: I -> ı, İ -> i
+        u.tap("textKey_I")
+        u.tap("textKey_İ")
+        self.assertEqual(pad.property("entry"), "ıi")
+        u.tap("textClear")
+        u.tap("textCase")                      # buyuk harf
+        for ch in "PING:01":
+            u.tap("textKey_" + ch)
+        m = u.r.mark()
+        u.tap("textAccept")
+        u.run_s(1)
+        self.assertIn("PING:01", u.r.sent_since(m))
+
+
+class ZzNoQmlWarningsTest(unittest.TestCase):
+    """Siniflar alfabetik kosar: bu sinif EN SONDA kosmali ki butun testlerin
+    Qt uyarilarini kapsasin (v2.3: once ortadaydi, sonraki siniflari kacirirdi)."""
     def test_zz_no_unexpected_qt_messages(self):
         self.assertEqual(QT_MESSAGES, [])
 

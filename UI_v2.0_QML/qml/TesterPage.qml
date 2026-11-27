@@ -409,7 +409,11 @@ Item {
                 Layout.preferredHeight: 190
                 dense: true
                 logModel: page.logModel
+                textPad: testerTextPad
             }
         }
     }
+
+    // v2.3: ekran klavyesi (terminal komutu; Pi panelinde fiziksel klavye yok)
+    TextPad { id: testerTextPad; objectName: "testerTextPad" }
 }

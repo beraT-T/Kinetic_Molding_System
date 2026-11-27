@@ -8,7 +8,7 @@ ApplicationWindow {
     visible: true
     width: 1366
     height: 820
-    title: "Adaptif Kalıp Kontrol - UI v2.2" + (app.demoMode ? " — SİMÜLASYON" : "")
+    title: "Adaptif Kalıp Kontrol - UI v2.3" + (app.demoMode ? " — SİMÜLASYON" : "")
     color: Theme.bg
 
     Component.onCompleted: if (startFullscreen) win.showFullScreen()
@@ -98,7 +98,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: 0
-            MainPage   { objectName: "mainPage"; logModel: logModel }
+            MainPage   { id: mainPage; objectName: "mainPage"; logModel: logModel }
             TesterPage { objectName: "testerPage"; logModel: logModel }
         }
 
@@ -111,7 +111,8 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 16
+        // ana sayfada soldaki TERMİNAL sutununu ortmez (yalniz aksiyon cubugunun ustu)
+        anchors.leftMargin: tabStack.currentIndex === 0 ? 16 + mainPage.termWidth + 16 : 16
         anchors.rightMargin: 16
         anchors.bottomMargin: 16
         height: implicitHeight

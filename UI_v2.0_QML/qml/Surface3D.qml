@@ -59,7 +59,7 @@ Item {
         anchors.centerIn: parent
         visible: app.gridData.length === 0
         text: app.modelState === "loading" ? "Model hesaplanıyor…"
-            : "STL Seç ile dosya seçin.\nHesaplama tamamlanınca önizleme burada görünür."
+            : "Projeler'den bir parça seçin.\nHesaplama tamamlanınca önizleme burada görünür."
         color: Theme.textDim; font.pixelSize: Theme.fsBody
         horizontalAlignment: Text.AlignHCenter
     }
