@@ -40,6 +40,9 @@ from link import SerialLink, Request
 from serial_manager import SerialManager, port_label
 from stl_interpolator import interpolate_stl_to_grid_info, grid_stats
 from timers import QtTimerService
+from projects import (ProjectStore, ProjectError, check_project_name, check_part_no,
+                      tr_key)
+from usb_media import UsbMedia, UsbError
 
 
 def slave_grid_origin(slave_id):
@@ -57,6 +60,16 @@ def slave_values(grid, slave_id):
 
 def _ids_text(ids):
     return ", ".join(str(s) for s in sorted(ids))
+
+
+def _local_path(file):
+    """QUrl / "file:..." / duz yol -> yerel dosya yolu."""
+    if isinstance(file, QUrl):
+        return file.toLocalFile()
+    s = str(file or "")
+    if s.startswith("file:"):
+        return QUrl(s).toLocalFile()
+    return s
 
 
 _NUM_WORD = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
@@ -219,6 +232,8 @@ class Controller(QObject):
     configChanged     = Signal()
     scanningChanged   = Signal()
     sessionChanged    = Signal()
+    projectChanged    = Signal()                      # v2.3 proje / parca
+    usbChanged        = Signal()                      # v2.3 USB ice aktarma
     # faz metni, biten MOTOR, toplam motor, gecen sn, tahmini kalan sn (-1 bilinmiyor)
     opProgress        = Signal(str, int, int, int, int)
     operationFinished = Signal(bool, str, str)        # ok, baslik, mesaj
@@ -227,11 +242,26 @@ class Controller(QObject):
     _callSig          = Signal(object)
     _jobDone          = Signal(int, bool, object)
 
-    def __init__(self, demo=False, transport=None, timers=None, config=None):
+    def __init__(self, demo=False, transport=None, timers=None, config=None,
+                 projects_root=None, usb=None):
         super().__init__()
         self._ts = timers if timers is not None else QtTimerService()
         self._demo = bool(demo)
         self._cfg = config if config is not None else load_machine_config()
+
+        # --- v2.3 proje / parca + USB ---
+        self._store = ProjectStore(projects_root)
+        self._projects = []
+        self._project = None         # ProjectStore.load() sonucu
+        self._part_no = ""           # yuklu modelin parca no'su ("" = parca degil)
+        self._loading_part = ""
+        self._proj_msg = ""
+        self._proj_msg_err = False
+        self._proj_busy = False      # kopyalama suruyor
+        self._usb = usb if usb is not None else UsbMedia()
+        self._usb_state = "idle"     # idle | scanning | ready | empty | error | ejecting
+        self._usb_files = []
+        self._usb_msg = ""
 
         if transport is None:
             if self._demo:
@@ -294,6 +324,14 @@ class Controller(QObject):
         for e in self._cfg.get("errors", []):
             self._log("YAPILANDIRMA: " + e)
         self.refreshPorts()
+        # son acilan projeyi ac (parca/model YUKLENMEZ: operator parcayi kendisi secer)
+        self._refresh_projects()
+        last = self._store.last()
+        if last:
+            try:
+                self._project = self._store.load(last)
+            except ProjectError as e:
+                self._log(f"Son proje açılamadı: {e}")
         self._changed()
 
     # ================= thread kopruleri =================
@@ -406,6 +444,47 @@ class Controller(QObject):
             return QUrl.fromLocalFile(self._model["path"])
         return QUrl()
     stlFileUrl = Property(QUrl, _get_stl_url, notify=stlUrlChanged)
+
+    # ---- v2.3 proje / parca ----
+    def _get_projects(self): return list(self._projects)
+    projects = Property("QVariantList", _get_projects, notify=projectChanged)
+
+    def _get_project_id(self): return self._project["id"] if self._project else ""
+    projectId = Property(str, _get_project_id, notify=projectChanged)
+
+    def _get_project_name(self): return self._project["name"] if self._project else ""
+    projectName = Property(str, _get_project_name, notify=projectChanged)
+
+    def _get_project_parts(self):
+        if not self._project:
+            return []
+        return [{"no": p["no"], "name": p["name"], "file": p["file"], "exists": p["exists"]}
+                for p in self._project["parts"]]
+    projectParts = Property("QVariantList", _get_project_parts, notify=projectChanged)
+
+    def _get_part_no(self): return self._part_no
+    partNo = Property(str, _get_part_no, notify=modelChanged)
+
+    def _get_loading_part(self): return self._loading_part
+    loadingPartNo = Property(str, _get_loading_part, notify=modelChanged)
+
+    def _get_proj_msg(self): return self._proj_msg
+    projectMessage = Property(str, _get_proj_msg, notify=projectChanged)
+
+    def _get_proj_msg_err(self): return self._proj_msg_err
+    projectMessageIsError = Property(bool, _get_proj_msg_err, notify=projectChanged)
+
+    def _get_proj_busy(self): return self._proj_busy
+    projectBusy = Property(bool, _get_proj_busy, notify=projectChanged)
+
+    def _get_usb_state(self): return self._usb_state
+    usbState = Property(str, _get_usb_state, notify=usbChanged)
+
+    def _get_usb_files(self): return list(self._usb_files)
+    usbFiles = Property("QVariantList", _get_usb_files, notify=usbChanged)
+
+    def _get_usb_msg(self): return self._usb_msg
+    usbMessage = Property(str, _get_usb_msg, notify=usbChanged)
 
     def _get_current(self): return self._current_slave
 
@@ -1055,7 +1134,7 @@ class Controller(QObject):
             if self._model_state == "loading":
                 return "Model yükleniyor; hesaplama bitmeden başlatılamaz."
             if not self._model:
-                return ("Model yok. STL Seç ile bir model yükleyin ve hesaplamanın "
+                return ("Model yok. Projeler'den bir parça seçin ve hesaplamanın "
                         "tamamlanmasını bekleyin.")
         if not scope:
             return "Modül bulunamadı. Önce 'Modülleri bul'."
@@ -1171,7 +1250,7 @@ class Controller(QObject):
         sid = int(slave_id)
         reason = self._authorize_motion("send_selected", [sid], "Seçili modül")
         if reason:
-            self._reject("Seçili modüle uygulanmadı", reason)
+            self._reject("Modüle şekil uygulanmadı", reason)
             return
         vals = slave_values(self._model["grid"], sid)
         self._start_op("send_selected", [self._phase_arr({sid: vals})], [sid],
@@ -1675,20 +1754,24 @@ class Controller(QObject):
     @Slot(QUrl)
     @Slot(str)
     def loadStl(self, file):
-        path = file.toLocalFile() if isinstance(file, QUrl) else str(file)
-        if path.startswith("file:"):
-            path = QUrl(path).toLocalFile()
+        path = _local_path(file)
         reason = self._model_block()
         if reason:
             self._reject("Model yüklenmedi", reason)
             return
-        name = os.path.basename(path) if path else ""
+        self._load_model(path, os.path.basename(path) if path else "", "")
+
+    def _load_model(self, path, name, part_no):
+        """Atomik model yukleme (dosya adi + grid birlikte, yalniz basarida).
+        part_no: projeden secilen parca ("" = tek dosya)."""
         self._load_seq += 1
         lid = self._load_seq
         self._model = None                 # eski hedefler YENI adla gosterilmez
         self._model_state = "loading"
         self._model_error = ""
         self._loading_name = name
+        self._loading_part = part_no
+        self._part_no = ""
         self._emit_model()
         self._log(f"STL hesaplanıyor: {name}")
         if not path or not os.path.exists(path):
@@ -1724,6 +1807,8 @@ class Controller(QObject):
             self._model = payload
             self._model_state = "ready"
             self._model_error = ""
+            self._part_no = self._loading_part
+            self._loading_part = ""
             s, i = payload["stats"], payload["info"]
             self._log(f"Model hazır: {payload['name']} — {s['min']}–{s['max']} mm "
                       f"(ort {s['mean']}); doldurulan {i['filled']}, kırpılan "
@@ -1732,13 +1817,15 @@ class Controller(QObject):
             self._model = None
             self._model_state = "error"
             self._model_error = str(payload)
+            self._part_no = ""
+            self._loading_part = ""
             self._log(f"HATA: STL hesaplanamadı: {self._loading_name}: {payload}")
             self.operationFinished.emit(
                 False, "Model yüklenemedi",
                 f"{self._loading_name}: dosya STL olarak okunamadı veya hesaplanamadı.\n"
                 f"Ayrıntı: {payload}\n"
                 "Etki: Yüklü model yok; BAŞLA kapalı.\n"
-                "Adım: STL Seç ile geçerli bir dosya seçin.")
+                "Adım: Projeler'den başka bir parça seçin veya dosyayı yeniden ekleyin.")
         self._emit_model()
 
     def _emit_model(self):
@@ -1757,6 +1844,258 @@ class Controller(QObject):
                                 "clipped_high": 0, "offset_mm": 0.0, "max_neighbor": 0}}
         self._model_state = "ready"
         self._emit_model()
+
+    # ================= PROJE / PARCA (v2.3) =================
+    # Proje = ad + parca listesi; parca STL'i proje klasorune KOPYALANIR (projects.py).
+    # Parca secmek = atomik model yukleme (_load_model); hareket ile ayni kilitler gecerli:
+    # islem surerken veya model yuklenirken parca/proje degistirilemez (_model_block).
+    def _set_proj_msg(self, text, err=False):
+        self._proj_msg = text
+        self._proj_msg_err = bool(err)
+        if text:
+            self._log(("HATA: " if err else "") + text)
+
+    def _refresh_projects(self):
+        try:
+            self._projects = self._store.list()
+        except OSError as e:
+            self._projects = []
+            self._set_proj_msg(f"Proje klasörü okunamadı: {e.strerror or e}", True)
+
+    def _clear_model(self):
+        self._load_seq += 1                # uctaki hesaplama sonucu yok sayilir
+        self._model = None
+        self._model_state = "idle"
+        self._model_error = ""
+        self._loading_name = ""
+        self._loading_part = ""
+        self._part_no = ""
+        self._emit_model()
+
+    def _find_part(self, no):
+        if not self._project:
+            return None
+        return next((p for p in self._project["parts"] if tr_key(p["no"]) == tr_key(no)), None)
+
+    @Slot()
+    def refreshProjects(self):
+        self._refresh_projects()
+        self.projectChanged.emit()
+
+    @Slot(str, result=str)
+    def checkProjectName(self, name):
+        err = check_project_name(name)
+        if err:
+            return err
+        if any(tr_key(p["name"]) == tr_key(name) for p in self._projects):
+            return "Aynı adda proje var."
+        return ""
+
+    @Slot(str, result=str)
+    def checkPartNo(self, no):
+        err = check_part_no(no)
+        if err:
+            return err
+        if not self._project:
+            return "Önce bir proje açın."
+        if self._find_part(no):
+            return f"Bu projede {no.strip()} numaralı parça zaten var."
+        return ""
+
+    @Slot(result=str)
+    def suggestPartNo(self):
+        return self._store.suggest_part_no(self._project["id"]) if self._project else "P-01"
+
+    @Slot(str, result=str)
+    def createProject(self, name):
+        reason = self._model_block()
+        if reason:
+            return reason
+        try:
+            pid = self._store.create(name)
+        except ProjectError as e:
+            return str(e)
+        except OSError as e:
+            return f"Proje oluşturulamadı: {e.strerror or e}"
+        self._set_proj_msg(f"Proje oluşturuldu: {name.strip()}")
+        return self._open(pid)
+
+    @Slot(str, result=str)
+    def openProject(self, pid):
+        if self._project and self._project["id"] == pid:
+            return ""
+        reason = self._model_block()
+        if reason:
+            return reason
+        r = self._open(pid)
+        if not r:
+            self._set_proj_msg(f"Proje açıldı: {self._project['name']}")
+            self.projectChanged.emit()
+        return r
+
+    def _open(self, pid):
+        try:
+            pr = self._store.load(pid)
+        except ProjectError as e:
+            self._set_proj_msg(str(e), True)
+            self.projectChanged.emit()
+            return str(e)
+        self._project = pr
+        self._store.remember_last(pid)
+        self._refresh_projects()
+        # baska projenin parcasi yuklu kalmasin (BAŞLA yanlis parcayi uygulamasin)
+        if self._model is not None or self._model_state != "idle":
+            self._clear_model()
+        self._log(f"Proje açıldı: {pr['name']} ({len(pr['parts'])} parça)")
+        self.projectChanged.emit()
+        self._changed()
+        return ""
+
+    @Slot(str, result=str)
+    def selectPart(self, no):
+        reason = self._model_block()
+        if reason:
+            return reason
+        if not self._project:
+            return "Önce bir proje açın."
+        p = self._find_part(no)
+        if p is None:
+            return f"{no} numaralı parça bu projede yok."
+        if not os.path.isfile(p["path"]):
+            return f"{p['no']}: parça dosyası bulunamadı ({p['file']}). Parçayı yeniden ekleyin."
+        self._load_model(p["path"], f"{p['no']} · {p['name'] or p['file']}", p["no"])
+        return ""
+
+    @Slot(str, result=str)
+    def removePart(self, no):
+        if not self._project:
+            return "Önce bir proje açın."
+        p = self._find_part(no)
+        if p is None:
+            return f"{no} numaralı parça bu projede yok."
+        loaded = any(x and tr_key(x) == tr_key(p["no"])
+                     for x in (self._part_no, self._loading_part))
+        if loaded:
+            reason = self._model_block()
+            if reason:
+                return reason
+        try:
+            self._store.remove_part(self._project["id"], p["no"])
+            self._project = self._store.load(self._project["id"])
+        except ProjectError as e:
+            return str(e)
+        except OSError as e:
+            return f"Parça kaldırılamadı: {e.strerror or e}"
+        if loaded:
+            self._clear_model()
+        self._refresh_projects()
+        self._set_proj_msg(f"Parça kaldırıldı: {p['no']}")
+        self.projectChanged.emit()
+        self._changed()
+        return ""
+
+    @Slot(str, str, result=str)
+    def addPart(self, file, no):
+        """Dosyayi (yerel veya USB) acik projeye parca olarak KOPYALA (arka planda)."""
+        if not self._project:
+            return "Önce bir proje açın."
+        if self._proj_busy:
+            return "Önceki dosya kopyalanıyor; bitmesini bekleyin."
+        err = self.checkPartNo(no)
+        if err:
+            return err
+        path = _local_path(file)
+        if not path or not os.path.isfile(path):
+            return "Dosya bulunamadı."
+        pid, no = self._project["id"], no.strip()
+        self._proj_busy = True
+        self._set_proj_msg(f"Kopyalanıyor: {os.path.basename(path)} → {no}")
+        self.projectChanged.emit()
+
+        def worker():
+            try:
+                part = self._store.add_part(pid, no, path)
+                self._post(lambda: self._add_done(pid, part, ""))
+            except (ProjectError, OSError) as e:
+                msg = str(e) if isinstance(e, ProjectError) else (e.strerror or str(e))
+                self._post(lambda: self._add_done(pid, None, msg))
+        threading.Thread(target=worker, daemon=True).start()
+        return ""
+
+    def _add_done(self, pid, part, err):
+        self._proj_busy = False
+        if self._project and self._project["id"] == pid:
+            try:
+                self._project = self._store.load(pid)
+            except ProjectError as e:
+                err = err or str(e)
+        self._refresh_projects()
+        if err:
+            self._set_proj_msg(f"Parça eklenemedi: {err}", True)
+        else:
+            self._set_proj_msg(f"Parça eklendi: {part['no']} ({part['file']})")
+        self.projectChanged.emit()
+
+    # ================= USB ICE AKTARMA (v2.3) =================
+    def _set_usb(self, state, msg, files=None):
+        self._usb_state = state
+        self._usb_msg = msg
+        if files is not None:
+            self._usb_files = files
+        if msg:
+            self._log(("HATA: " if state == "error" else "") + "USB: " + msg)
+        self.usbChanged.emit()
+
+    @Slot()
+    def usbScan(self):
+        """USB bellegi SALT OKUNUR bagla ve STL'leri listele (arka planda)."""
+        if self._usb_state in ("scanning", "ejecting"):
+            return
+        self._set_usb("scanning", "USB bellek aranıyor…", [])
+
+        def worker():
+            try:
+                files, _devs, warns = self._usb.scan()
+                self._post(lambda: self._usb_scanned(files, warns, ""))
+            except UsbError as e:
+                msg = str(e)        # 'e' except blogundan sonra silinir: once metne cevir
+                self._post(lambda: self._usb_scanned([], [], msg))
+            except Exception as e:  # beklenmeyen: ekranda gorunsun, sessiz kalmasin
+                msg = f"{e.__class__.__name__}: {e}"
+                self._post(lambda: self._usb_scanned([], [], msg))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _usb_scanned(self, files, warns, err):
+        rows = [{"path": f["path"], "name": f["name"], "rel": f.get("rel", ""),
+                 "size": int(f.get("size", 0)), "device": f.get("device", "")} for f in files]
+        tail = (" " + " ".join(warns)) if warns else ""
+        if err:
+            self._set_usb("error", err, [])
+        elif not rows:
+            self._set_usb("empty", "USB bellekte .stl dosyası bulunamadı." + tail, [])
+        else:
+            self._set_usb("ready", f"{len(rows)} STL dosyası bulundu." + tail, rows)
+
+    @Slot()
+    def usbEject(self):
+        """Yalniz uygulamanin bagladigi bellekleri cikar."""
+        if self._usb_state in ("scanning", "ejecting"):
+            return
+        if self._proj_busy:
+            self._set_usb(self._usb_state, "Dosya kopyalanıyor; bitince çıkarın.")
+            return
+        self._set_usb("ejecting", "USB bellek çıkarılıyor…")
+
+        def worker():
+            errs = self._usb.unmount_all()
+            self._post(lambda: self._usb_ejected(errs))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _usb_ejected(self, errs):
+        if errs:
+            self._set_usb("error", "USB çıkarılamadı: " + "; ".join(errs), [])
+        else:
+            self._set_usb("idle", "USB belleği çıkarabilirsiniz.", [])
 
     # ================= QML YARDIMCILARI =================
     @Slot(int, result="QVariant")
@@ -1858,6 +2197,8 @@ class Controller(QObject):
         d["plan"] = {
             "model": self._model["name"] if self._model else "",
             "modelId": self._get_model_id(),
+            "project": self._project["name"] if (self._project and self._part_no) else "",
+            "partNo": self._part_no,
             "lost": self._lost(), "seen": sorted(self._session_seen),
             "modules": list(active), "motors": len(active) * MOTORS_PER_MODULE,
             "needHome": [s for s in active if not self._mods[s].homed],

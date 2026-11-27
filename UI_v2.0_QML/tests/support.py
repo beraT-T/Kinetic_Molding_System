@@ -10,6 +10,9 @@ import sys
 import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# v2.3: testler kullanicinin gercek proje klasorune (~/kalip_projeler) dokunmaz.
+# Alt surecler (QML testleri) ortami devralir.
+os.environ.setdefault("KALIP_PROJECTS_DIR", tempfile.mkdtemp(prefix="kalip_proj_test_"))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACKEND = os.path.join(ROOT, "backend")
