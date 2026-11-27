@@ -40,7 +40,7 @@ Rectangle {
             Layout.preferredHeight: Theme.inputHeight
             visible: !app.demoMode
             enabled: !app.connected
-            model: app.ports
+            model: app.portLabels
             font.pixelSize: Theme.fsButton
             displayText: currentIndex >= 0 ? currentText : "Port seç"
         }
@@ -60,7 +60,7 @@ Rectangle {
             disabledReason: app.connected ? app.linkBlockReason : "port seçin"
             onClicked: {
                 if (app.connected) app.disconnectPort()
-                else app.connectPort(app.demoMode ? "SIM" : portCombo.currentText)
+                else app.connectPort(app.demoMode ? "SIM" : app.ports[portCombo.currentIndex])
             }
         }
         TouchButton {

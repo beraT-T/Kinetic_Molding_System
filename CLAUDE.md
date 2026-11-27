@@ -20,7 +20,8 @@ membran var; bu yüzden motorlar **eş zamanlı** hareket etmeli. Bir STL modeli
 ```
 Host (PC / Raspberry Pi 5)
    │ USB seri
-Blue Pill (STM32F103)  — ŞEFFAF RS485 köprüsü, 9600 baud
+Master BlackPill v2 (F411 + Boardoza RS485 3V3) — ŞEFFAF köprü, 9600 baud
+   (`Adaptif_Kalip_master_blackpill_v2`, USB adı Adaptif_Kalip_Master; eski Blue Pill köprüsü yedek)
    │ RS485 (adresli)
 Slave modülü = 2× Black Pill (STM32F401RC veya F411CEU6*, HSE 25MHz)
    ├─ U3 "yönetici": RS485 dinler + yerel motorlar (v5.1: 6-9, v5f411: 1-4) + flash slave ID

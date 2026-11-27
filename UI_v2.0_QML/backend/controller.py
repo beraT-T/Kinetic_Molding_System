@@ -37,7 +37,7 @@ from hmi_config import (TARGET_TOL_MM, HOME_ZERO_TOL_MM, MOTORS_PER_MODULE, MAX_
                         USER_QUERY_MAX, WRITE_DONE_TIMEOUT_MS,
                         data_stale_s, load_machine_config)
 from link import SerialLink, Request
-from serial_manager import SerialManager
+from serial_manager import SerialManager, port_label
 from stl_interpolator import interpolate_stl_to_grid_info, grid_stats
 from timers import QtTimerService
 
@@ -258,6 +258,7 @@ class Controller(QObject):
 
         self._connected = False
         self._ports = []
+        self._port_labels = []
         self._current_slave = 1
         self._mods = {}              # sid -> ModState (bu baglanti)
         # Bu UYGULAMA OTURUMUNDA gecerli cevap vermis moduller. Baglanti kesilince
@@ -347,6 +348,9 @@ class Controller(QObject):
 
     def _get_ports(self): return self._ports
     ports = Property("QVariantList", _get_ports, notify=portsChanged)
+
+    def _get_port_labels(self): return self._port_labels
+    portLabels = Property("QVariantList", _get_port_labels, notify=portsChanged)
 
     def _get_active(self):
         return sorted(s for s, m in self._mods.items() if m.known and m.reachable)
@@ -509,9 +513,12 @@ class Controller(QObject):
     @Slot()
     def refreshPorts(self):
         try:
-            self._ports = [p["device"] for p in self._transport.list_ports()]
+            entries = self._transport.list_ports()
+            self._ports = [p["device"] for p in entries]
+            self._port_labels = [port_label(p) for p in entries]
         except Exception as e:
             self._ports = []
+            self._port_labels = []
             self._log(f"HATA: port listesi alınamadı: {e}")
         self.portsChanged.emit()
         self._log(f"Port listesi yenilendi: {len(self._ports)} port")
