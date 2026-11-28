@@ -20,6 +20,24 @@ import serial.tools.list_ports
 
 from hmi_config import SERIAL_WRITE_TIMEOUT_S, SERIAL_MAX_LINE
 
+# Master F411 kopru firmware'inin USB urun adi (platformio.ini USB_PRODUCT_STRING).
+# Iki yazim da kabul: "Adaptif_Kalip_Master" ve "Adaptif Kalip Master".
+MASTER_USB_PRODUCT = "adaptif kalip master"
+
+
+def is_master_port(entry):
+    prod = (entry.get("product") or "").replace("_", " ").strip().lower()
+    return prod == MASTER_USB_PRODUCT
+
+
+def port_label(entry):
+    """Port secim listesinde gorunen metin. Master -> 'Adaptif Kalip (ttyACM0)' (UI metni Turkce)."""
+    dev = entry.get("device", "")
+    if is_master_port(entry):
+        return f"Adaptif Kalıp ({dev.rsplit('/', 1)[-1]})"
+    desc = entry.get("description") or ""
+    return f"{desc} ({dev})" if desc and desc != dev else dev
+
 
 class LineAssembler:
     """Gelen bayt akisini satirlara boler; tamponu sinirlar."""
@@ -72,7 +90,10 @@ class SerialManager:
     def list_ports():
         out = []
         for p in serial.tools.list_ports.comports():
-            out.append({"device": p.device, "description": p.description or ""})
+            out.append({"device": p.device, "description": p.description or "",
+                        "product": p.product or ""})
+        # Master en uste: port listesinde ilk (varsayilan secili) satir olur.
+        out.sort(key=lambda e: 0 if is_master_port(e) else 1)
         return out
 
     @property

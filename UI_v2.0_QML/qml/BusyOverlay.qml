@@ -107,8 +107,9 @@ Item {
                 }
             }
 
-            // DURDURMA SINIRI (v2.2): protokolde host STOP/ABORT yok, fiziksel E-stop
-            // dogrulanmadi -> yalniz DOGRU olan soylenir; talimat/anahtar adi UYDURULMAZ.
+            // DURDURMA SINIRI (v2.2): protokolde host STOP/ABORT yok; kullanicinin bildirdigine
+            // gore mevcut makinede fiziksel E-stop YOK -> yalniz DOGRU olan soylenir;
+            // talimat/anahtar adi UYDURULMAZ.
             // Normal hareket = notr zemin (alarm kirmizisi yalniz gercek ariza icin).
             Rectangle {
                 Layout.fillWidth: true
