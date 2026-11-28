@@ -358,6 +358,39 @@ class TextPadTest(unittest.TestCase):
         self.assertIn("PING:01", u.r.sent_since(m))
 
 
+class MapAnd3DTest(unittest.TestCase):
+    def test_map_label_rows_and_columns_start_at_one(self):
+        u = ready(modules=(1,))
+        u.tab(0)
+        u.tap(u.must("heatmap"), 0.5 / 12, 0.5 / 12)     # sol ust hucre (ic indeks 0,0)
+        tip = u.must("heatmapTip")
+        self.assertIn("Satır 1 · Sütun 1", tip.property("text"))
+        self.assertIn("Modül 1 / Motor 1", tip.property("text"))
+        self.assertNotIn("Satır 0", tip.property("text"))
+
+    def test_drag_rotates_3d_view(self):
+        u = ready(modules=(1,))
+        u.tab(0)
+        oc = u.must("orbitController")
+        self.assertGreater(oc.width(), 100, "kamera denetleyicisi 0x0 (dokunma almaz)")
+        self.assertGreater(oc.height(), 100)
+        before = (oc.property("originRotX"), oc.property("originRotY"))
+        x0, y0, w, h = u.scene_rect(oc)
+        from PySide6.QtCore import QPoint, Qt
+        from qmlui_harness import QTest
+        p = QPoint(int(x0 + w / 2), int(y0 + h / 2))
+        QTest.mousePress(u.win, Qt.LeftButton, Qt.NoModifier, p)
+        for k in range(1, 13):
+            QTest.mouseMove(u.win, QPoint(p.x() + 15 * k, p.y() + 4 * k))
+            u.pump(2)
+            QTest.qWait(10)
+        QTest.mouseRelease(u.win, Qt.LeftButton, Qt.NoModifier, QPoint(p.x() + 180, p.y() + 48))
+        u.pump(6)
+        after = (oc.property("originRotX"), oc.property("originRotY"))
+        self.assertNotEqual(before, after,
+                            "surukleme 3D gorunumu dondurmedi")
+
+
 class ZzNoQmlWarningsTest(unittest.TestCase):
     """Siniflar alfabetik kosar: bu sinif EN SONDA kosmali ki butun testlerin
     Qt uyarilarini kapsasin (v2.3: once ortadaydi, sonraki siniflari kacirirdi)."""

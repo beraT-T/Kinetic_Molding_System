@@ -144,6 +144,7 @@ Item {
 
         Text {
             id: tipText
+            objectName: "heatmapTip"
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: Theme.fsTip
@@ -155,7 +156,8 @@ Item {
                 var slaveRow = Math.floor(root.selR / 3), slaveCol = Math.floor(root.selC / 3)
                 var sid = slaveRow * 4 + slaveCol + 1
                 var mm = app.gridData.length > idx ? app.gridData[idx] + " mm" : "—"
-                return "Satır " + root.selR + " · Sütun " + root.selC + "  ·  Modül " + sid +
+                // operator icin 1'den baslar (ic indeks 0'dan; modul/motor zaten 1'den)
+                return "Satır " + (root.selR + 1) + " · Sütun " + (root.selC + 1) + "  ·  Modül " + sid +
                        " / Motor " + ((root.selR % 3) * 3 + (root.selC % 3) + 1) + "\nHedef " + mm
             }
         }

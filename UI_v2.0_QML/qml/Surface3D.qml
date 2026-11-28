@@ -31,7 +31,6 @@ Item {
             eulerRotation.x: -32
         }
 
-        OrbitCameraController { origin: originNode; camera: cam }
 
         DirectionalLight { eulerRotation: Qt.vector3d(-45, -30, 0); brightness: 1.0 }
         DirectionalLight { eulerRotation: Qt.vector3d(45, 140, 0); brightness: 0.4 }
@@ -53,6 +52,18 @@ Item {
                 ]
             }
         }
+    }
+
+    // Surukle-dondur / iki parmak yakinlastir. View3D'nin ICINDE degil, USTUNDE ve ayni
+    // boyutta olmali: icinde 0x0 kaliyordu ve hic dokunma/fare olayi almiyordu (v2.3 duzeltme).
+    OrbitCameraController {
+        objectName: "orbitController"
+        // test/teshis icin (Node C++ turu Python'a gecmez)
+        readonly property real originRotX: originNode.eulerRotation.x
+        readonly property real originRotY: originNode.eulerRotation.y
+        anchors.fill: view
+        origin: originNode
+        camera: cam
     }
 
     Text {
