@@ -374,7 +374,10 @@ class MapAnd3DTest(unittest.TestCase):
         oc = u.must("orbitController")
         self.assertGreater(oc.width(), 100, "kamera denetleyicisi 0x0 (dokunma almaz)")
         self.assertGreater(oc.height(), 100)
-        before = (oc.property("originRotX"), oc.property("originRotY"))
+        def cam():
+            return tuple(round(oc.property(k), 2) for k in ("camSceneX", "camSceneY", "camSceneZ"))
+        before = cam()
+        self.assertGreater(before[1], 100, "kamera baslangicta yukaridan bakmiyor")
         x0, y0, w, h = u.scene_rect(oc)
         from PySide6.QtCore import QPoint, Qt
         from qmlui_harness import QTest
@@ -386,9 +389,10 @@ class MapAnd3DTest(unittest.TestCase):
             QTest.qWait(10)
         QTest.mouseRelease(u.win, Qt.LeftButton, Qt.NoModifier, QPoint(p.x() + 180, p.y() + 48))
         u.pump(6)
-        after = (oc.property("originRotX"), oc.property("originRotY"))
+        after = cam()
+        # kamera origin'in cocugu degilse origin doner ama kamera yerinde kalir (eski hata)
         self.assertNotEqual(before, after,
-                            "surukleme 3D gorunumu dondurmedi")
+                            "surukleme kamerayi (gorunen sahneyi) hareket ettirmedi")
 
 
 class ZzNoQmlWarningsTest(unittest.TestCase):

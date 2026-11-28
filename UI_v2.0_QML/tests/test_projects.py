@@ -149,7 +149,10 @@ class FakeRunner:
 
 
 def usb(runner):
-    return UsbMedia(runner=runner, which=lambda c: "/usr/bin/" + c)
+    import tempfile
+    return UsbMedia(runner=runner, which=lambda c: "/usr/bin/" + c,
+                    mount_roots=(os.path.realpath(tempfile.gettempdir()) + os.sep,
+                                 tempfile.gettempdir() + os.sep))
 
 
 class UsbMediaTest(unittest.TestCase):
@@ -171,11 +174,35 @@ class UsbMediaTest(unittest.TestCase):
         self.assertEqual(devs[0]["label"], "AyTaCHe")
         self.assertEqual(devs[0]["fstype"], "exfat")
 
-    def test_string_flags_from_old_lsblk(self):
-        old = json.loads(json.dumps(LSBLK))
-        old["blockdevices"][0]["tran"] = None
-        old["blockdevices"][0]["hotplug"] = "1"
-        self.assertEqual(len(usb(FakeRunner(self.mnt, old)).list_devices()), 1)
+    def test_sd_card_is_never_usb(self):
+        # Pi panel bulgusu: SD kart HOTPLUG=1/RM=1 gorunur ve / bagli; USB SAYILMAMALI
+        d = json.loads(json.dumps(LSBLK))
+        sd = d["blockdevices"][1]
+        sd["hotplug"], sd["rm"] = "1", "1"
+        devs = usb(FakeRunner(self.mnt, d)).list_devices()
+        self.assertEqual([x["dev"] for x in devs], ["/dev/sda1"])
+        d["blockdevices"] = [sd]
+        with self.assertRaises(UsbError):
+            usb(FakeRunner(self.mnt, d)).scan()          # USB yok -> "bulunamadi"
+
+    def test_hotplug_without_usb_transport_ignored(self):
+        d = json.loads(json.dumps(LSBLK))
+        d["blockdevices"][0]["tran"] = None
+        d["blockdevices"][0]["hotplug"] = True
+        self.assertEqual(usb(FakeRunner(self.mnt, d)).list_devices(), [])
+
+    def test_usb_disk_carrying_system_mount_excluded(self):
+        d = json.loads(json.dumps(LSBLK))
+        d["blockdevices"][0]["children"][0]["mountpoint"] = "/"     # USB'den acilis
+        self.assertEqual(usb(FakeRunner(self.mnt, d)).list_devices(), [])
+
+    def test_existing_mount_outside_media_rejected(self):
+        d = json.loads(json.dumps(LSBLK))
+        d["blockdevices"][0]["children"][0]["mountpoint"] = "/opt/x"
+        u = usb(FakeRunner(self.mnt, d))
+        files, devs, warns = u.scan()
+        self.assertEqual(files, [])
+        self.assertTrue(any("kullanılmadı" in w for w in warns), warns)
 
     def test_scan_mounts_read_only_and_finds_stl(self):
         r = FakeRunner(self.mnt)

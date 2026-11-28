@@ -23,12 +23,18 @@ Item {
             antialiasingQuality: SceneEnvironment.Medium
         }
 
-        Node { id: originNode }
-
-        PerspectiveCamera {
-            id: cam
-            position: Qt.vector3d(0, 280, 360)
-            eulerRotation.x: -32
+        // Yorunge: kamera originNode'un COCUGU olmali. OrbitCameraController origin'i dondurur,
+        // kamerayi (yakinlastirmada) yalniz yerel z ekseninde tasir. Kamera kardes dugum iken
+        // origin donuyor ama goruntu hic degismiyordu (v2.3 panel bulgusu).
+        // Baslangic: eski sabit kamera ile ayni bakis (yukaridan ~38 derece, ~456 birim).
+        Node {
+            id: originNode
+            position: Qt.vector3d(0, 30, 0)
+            eulerRotation.x: -38
+            PerspectiveCamera {
+                id: cam
+                z: 456
+            }
         }
 
 
@@ -58,9 +64,10 @@ Item {
     // boyutta olmali: icinde 0x0 kaliyordu ve hic dokunma/fare olayi almiyordu (v2.3 duzeltme).
     OrbitCameraController {
         objectName: "orbitController"
-        // test/teshis icin (Node C++ turu Python'a gecmez)
-        readonly property real originRotX: originNode.eulerRotation.x
-        readonly property real originRotY: originNode.eulerRotation.y
+        // test/teshis: GORUNEN sey kameranin sahne konumu (Node C++ turu Python'a gecmez)
+        readonly property real camSceneX: cam.scenePosition.x
+        readonly property real camSceneY: cam.scenePosition.y
+        readonly property real camSceneZ: cam.scenePosition.z
         anchors.fill: view
         origin: originNode
         camera: cam

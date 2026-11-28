@@ -19,6 +19,15 @@ import re
 import shutil
 import subprocess
 
+# Sistem diski ASLA USB sayilmaz (v2.3 panel bulgusu: Pi'nin SD karti lsblk'da HOTPLUG=1
+# gorunuyor; "hotplug = USB" varsayimi SD kartin kokunu (/) taratti ve ~/stl ile repo
+# icindeki STL'leri "USB'de" gibi listeledi). Kural: yalniz TRAN=usb olan disk; sistem
+# baglama noktasi tasiyan disk tumden dislanir; mevcut baglama yalniz /media, /run/media,
+# /mnt altindaysa kullanilir.
+SYSTEM_MOUNTS = ("/", "/boot", "/boot/firmware", "/usr", "/var", "/home", "/etc", "[SWAP]")
+NON_USB_PREFIXES = ("mmcblk", "nvme", "zram", "loop", "ram")
+REMOVABLE_MOUNT_ROOTS = ("/media/", "/run/media/", "/mnt/")
+
 SKIP_DIRS = {"System Volume Information", "$RECYCLE.BIN", ".Trashes", ".Spotlight-V100",
              ".fseventsd", ".TemporaryItems", "lost+found"}
 MAX_DEPTH = 4
@@ -36,19 +45,15 @@ def default_runner(argv, timeout_s=CMD_TIMEOUT_S):
         return 124, "", f"{argv[0]}: zaman aşımı"
 
 
-def _flag(v):
-    """lsblk surumune gore bool veya "1"/"0"."""
-    return v is True or v == 1 or v == "1" or v == "true"
-
-
 class UsbError(Exception):
     """Operatore gosterilecek metinle hata."""
 
 
 class UsbMedia:
-    def __init__(self, runner=None, which=None):
+    def __init__(self, runner=None, which=None, mount_roots=REMOVABLE_MOUNT_ROOTS):
         self._run = runner or default_runner
         self._which = which or shutil.which
+        self._roots = tuple(mount_roots)      # testte gecici klasor
         self.mounted_by_us = {}           # dev -> mountpoint (cikarirken yalniz bunlar)
 
     def unavailable_reason(self):
@@ -72,9 +77,14 @@ class UsbMedia:
             raise UsbError("Aygıt listesi okunamadı.")
         found = []
 
-        def walk(node, usb):
-            usb = usb or node.get("tran") == "usb" or _flag(node.get("hotplug"))
-            if usb and node.get("fstype") and node.get("type") in ("part", "disk"):
+        def mounts(node):
+            out = [node.get("mountpoint") or ""]
+            for ch in node.get("children") or []:
+                out += mounts(ch)
+            return out
+
+        def walk(node):
+            if node.get("fstype") and node.get("type") in ("part", "disk"):
                 fs = str(node.get("fstype"))
                 if fs not in ("swap", "LVM2_member", "crypto_LUKS"):
                     found.append({"dev": node.get("path") or ("/dev/" + node.get("name", "")),
@@ -83,9 +93,14 @@ class UsbMedia:
                                   "size": int(node.get("size") or 0),
                                   "mountpoint": node.get("mountpoint") or ""})
             for ch in node.get("children") or []:
-                walk(ch, usb)
+                walk(ch)
         for n in data.get("blockdevices") or []:
-            walk(n, False)
+            name = str(n.get("name") or "")
+            if n.get("tran") != "usb" or name.startswith(NON_USB_PREFIXES):
+                continue                     # yalniz USB disk (hotplug/rm YETMEZ)
+            if any(m in SYSTEM_MOUNTS for m in mounts(n)):
+                continue                     # sistemin kendi diski (USB'den acilis vb.)
+            walk(n)
         return found
 
     # ---------------- bagla / cikar ----------------
@@ -93,7 +108,11 @@ class UsbMedia:
         """Salt okunur bagla; zaten bagliysa mevcut yolu dondur."""
         for d in self.list_devices():
             if d["dev"] == dev and d["mountpoint"]:
-                return d["mountpoint"]
+                mp = d["mountpoint"]
+                if not mp.startswith(self._roots):
+                    raise UsbError(f"{dev} {mp} altında bağlı; çıkarılabilir bellek yolu değil, "
+                                   "kullanılmadı.")
+                return mp
         rc, out, err = self._run(["udisksctl", "mount", "--no-user-interaction",
                                   "-b", dev, "-o", "ro"])
         if rc != 0:
@@ -104,6 +123,9 @@ class UsbMedia:
             raise UsbError(f"USB bağlanamadı: {msg or rc}")
         m = re.search(r" at (.+?)\.?\s*$", (out or "").strip())
         mp = m.group(1) if m else ""
+        if mp and not mp.startswith(self._roots):
+            self.mounted_by_us[dev] = mp       # yine de cikarilabilsin
+            raise UsbError(f"{dev} beklenmeyen yola bağlandı ({mp}); kullanılmadı.")
         if not mp:
             for d in self.list_devices():
                 if d["dev"] == dev:

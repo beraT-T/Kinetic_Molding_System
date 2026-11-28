@@ -60,6 +60,15 @@ motorlar arası ~70 mm fark korunur, ama mutlak seviye 300 civarına taşınır.
 7. Hareket sırasında (yalnız `--demo`): parça çipleri ve Projeler içindeki "Bu parçayı yükle" kapalı;
    hareket bandı terminali örtmüyor.
 
+## Panel bulguları ve düzeltmeler (2026-11-28)
+
+| Bulgu (panelde) | Sebep | Düzeltme |
+|---|---|---|
+| 3D sürükleyince dönmüyor (1) | `OrbitCameraController` View3D'nin içinde 0×0 kalıyordu; olay almıyordu. | View3D'nin üstüne, aynı boyutta (`0b25f31`). |
+| 3D hâlâ dönmüyor (2) | Kamera, döndürülen `originNode`'un **kardeşiydi**; denetleyici origin'i döndürüyor ama kamera yerinde kalıyordu. İlk test yalnız origin dönüşüne baktığı için kaçırdı. | Kamera origin'in çocuğu (aynı başlangıç bakışı). Test artık **kameranın sahne konumunu** ölçüyor; eski düzende kırmızı olduğu doğrulandı. |
+| Harita "Satır 0 · Sütun 0" | İç indeks gösteriliyordu. | Operatöre 1'den. |
+| USB takılı değilken 2 dosya bulundu; "USB'yi çıkar" listeyi sildi | Pi'nin SD kartı lsblk'da HOTPLUG=1; "hotplug = USB" varsayımı SD kartın kökünü (`/`) taradı → `~/stl/kamber_orta_70mm.stl` ve repo içindeki `surface_2.stl`. Çıkar hiçbir şeyi çıkarmadı/silmedi (yalnız uygulamanın bağladıklarını çıkarır), yalnız liste temizlendi. | Yalnız `TRAN=usb` disk; mmcblk/nvme/zram/loop hariç; sistem bağlama noktası (`/`, `/boot*`, …) taşıyan disk tümden hariç; mevcut bağlama yalnız `/media`, `/run/media`, `/mnt` altındaysa kullanılır. 4 yeni test. |
+
 ## Bilinen sınırlar / açık
 
 - 3D'de ham STL görünümü yok (ertelendi, v2.2'den).
