@@ -543,6 +543,9 @@ class Controller(QObject):
     def _g_tmove(self): return self._derived.get("testerMoveBlockReason", "")
     testerMoveBlockReason = Property(str, _g_tmove, notify=gateChanged)
 
+    def _g_allv(self): return self._derived.get("allValueBlockReason", "")
+    allValueBlockReason = Property(str, _g_allv, notify=gateChanged)
+
     def _g_thome(self): return self._derived.get("testerHomeBlockReason", "")
     testerHomeBlockReason = Property(str, _g_thome, notify=gateChanged)
 
@@ -1121,7 +1124,7 @@ class Controller(QObject):
     # ================= HAREKET YETKISI (TEK NOKTA) =================
     def _block_reason(self, kind, scope):
         """Hareket baslatilabilir mi? "" = evet; aksi halde operatore sebep.
-        kind: production | home_all | send_selected | maint_move | maint_home"""
+        kind: production | home_all | send_selected | maint_move | maint_home | all_value"""
         if not self._connected:
             return "Bağlantı yok."
         if self._scanning:
@@ -1157,11 +1160,22 @@ class Controller(QObject):
                     "kapsam daraltılmaz, hareket kilitli. Modül bilerek çıkarıldıysa "
                     "uygulamayı yeniden başlatın.")
         act = self._active_alarms()
-        faults = [a for a in act if a["kind"] == "F"]
+        # v2.3.1 (kullanici karari, K45/K46 - K15/K16'nin yerine): motor arizasi (F) YALNIZ
+        # kendi modulunu kilitler; kapsamdaki modulde ariza varsa hareket yok. ISTISNA:
+        # ariza "Uyarıyı gördüm" ile onaylandiysa o modul(ler)e REFERANS ALMA serbest
+        # (firmware HOME komutuyla ARIZA'dan cikar; enerji kesmek gerekmez). Baska modulde
+        # hareket suruyorsa _motion_issue() yine butun hareketi kilitler.
+        faults = [a for a in act if a["kind"] == "F" and a["sid"] in scope]
         if faults:
-            a = min(faults, key=lambda x: x["seq"])
-            return (f"Aktif arıza: {a['text']}. Kayıt, modülden arızasız taze durum "
-                    "gelince kapanır.")
+            if kind in ("maint_home", "home_all") and all(a["acked"] for a in faults):
+                pass
+            else:
+                a = min(faults, key=lambda x: x["seq"])
+                tail = (" Önce 'Uyarıyı gördüm', sonra referans alınabilir."
+                        if kind in ("maint_home", "home_all") else
+                        " Kayıt, modülden arızasız taze durum gelince kapanır (referans alma "
+                        "da arızayı kaldırır).")
+                return f"Aktif arıza: {a['text']}.{tail}"
         other = [a for a in act if a["kind"] in ("U2", "COMM", "SYNC", "LINK", "DATA")]
         if other:
             a = min(other, key=lambda x: x["seq"])
@@ -1169,7 +1183,7 @@ class Controller(QObject):
         issue = self._motion_issue()
         if issue:
             return issue
-        if kind in ("send_selected", "maint_move"):
+        if kind in ("send_selected", "maint_move", "all_value"):
             for sid in scope:
                 m = self._mods[sid]
                 if m.homed:
@@ -1290,6 +1304,45 @@ class Controller(QObject):
         if int(model_id) != self._get_model_id():
             return self._context_changed("yüklü model")
         self.startSendSelected(int(slave_id))
+
+    # ---- v2.3.1: butun moduller ayni hedefe (bakim; tek islem, moduller birlikte) ----
+    def _all_value_scope(self):
+        """Bulunan moduller, aktif motor arizasi olanlar HARIC (onay penceresinde listelenir)."""
+        faulted = {a["sid"] for a in self._active_alarms() if a["kind"] == "F"}
+        act = self._get_active()
+        return [s for s in act if s not in faulted], [s for s in act if s in faulted]
+
+    def _all_value_block(self):
+        scope, excluded = self._all_value_scope()
+        if not scope and excluded and self._connected:
+            return f"Bulunan bütün modüllerde aktif arıza var: {_ids_text(excluded)}."
+        return self._block_reason("all_value", scope)
+
+    @Slot(result="QVariant")
+    def allToValuePlan(self):
+        scope, excluded = self._all_value_scope()
+        return {"modules": scope, "excluded": excluded,
+                "motors": len(scope) * MOTORS_PER_MODULE,
+                "blockReason": self._all_value_block()}
+
+    @Slot("QVariantList", int)
+    def startAllToValueConfirmed(self, modules, mm):
+        mods = sorted(int(x) for x in modules)
+        scope, _ex = self._all_value_scope()
+        if mods != scope:
+            return self._context_changed(
+                f"modül listesi ({_ids_text(mods) or '—'} → {_ids_text(scope) or '—'})")
+        err = P.check_target_value(mm)
+        if err:
+            return self._reject("Hareket başlatılmadı", err)
+        reason = self._authorize_motion("all_value", scope, "Bakım: bütün modüller")
+        if reason:
+            return self._reject("Hareket başlatılmadı", reason)
+        exp = [(int(mm), TARGET_TOL_MM)] * MOTORS_PER_MODULE
+        ph = self._phase("ALL", {s: (P.cmd_all(s, mm), None) for s in scope},
+                         {s: list(exp) for s in scope},
+                         f"Bütün modüller → {int(mm)} mm")
+        self._start_op("all_value", [ph], scope, "")
 
     @Slot(str)
     def logUi(self, text):
@@ -1726,6 +1779,11 @@ class Controller(QObject):
             tgt = last["expect"][sid][motor - 1][0]
             msg = (f"Modül {sid} / Motor {motor} hedefe ulaştı ({tgt} mm; son durum "
                    f"sorgusu, ±{TARGET_TOL_MM} mm).")
+        elif op["kind"] == "all_value":
+            tgt = last["expect"][mods[0]][0][0]
+            msg = (f"Modül {_ids_text(mods)} ({n * MOTORS_PER_MODULE} motor) {tgt} mm hedefine "
+                   f"ulaştı (son durum sorgusu, ±{TARGET_TOL_MM} mm).\n"
+                   "Bu, kalıp alanına güvenli erişim anlamına gelmez.")
         else:
             scope = (f"Modül {_ids_text(mods)} ({n * MOTORS_PER_MODULE} motor)"
                      if op["kind"] == "production" else
@@ -2188,6 +2246,7 @@ class Controller(QObject):
         d["sendSelectedBlockReason"] = self._block_reason("send_selected", cur)
         d["testerMoveBlockReason"] = self._block_reason("maint_move", cur)
         d["testerHomeBlockReason"] = self._block_reason("maint_home", cur)
+        d["allValueBlockReason"] = self._all_value_block()
         d["scanBlockReason"] = self._scan_block()
         # Baglantiyi kesmek yalniz islem surerken kapali: hareket olasiyken kesmek
         # gozetimi kaybettirir ama cevapsiz modul yuzunden port degisimi kilitlenmesin.
@@ -2224,7 +2283,7 @@ class Controller(QObject):
         if ch("motionActive", "motionText", "busyFlag"):
             self.motionChanged.emit()
         if ch("productionBlockReason", "homeAllBlockReason", "sendSelectedBlockReason",
-              "testerMoveBlockReason", "testerHomeBlockReason", "scanBlockReason",
+              "testerMoveBlockReason", "testerHomeBlockReason", "allValueBlockReason", "scanBlockReason",
               "linkBlockReason", "modelBlockReason", "plan"):
             self.gateChanged.emit()
 

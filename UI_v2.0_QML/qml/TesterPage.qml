@@ -44,8 +44,27 @@ Item {
         function onSessionChanged() { page.closeDialogs("bağlantı değişti") }
     }
     function contextOk(s, sess) { return s === page.sid && sess === app.sessionId }
+    function sameList(a, b) {
+        if (!a || !b || a.length !== b.length) return false
+        for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+        return true
+    }
+
+    // v2.3.1: tus takimi "butun moduller" kipinde mi (tek motor yerine)
+    property bool padAll: false
+    function openAll() {
+        var p = app.allToValuePlan()
+        page.padAll = true
+        pad.open(0, 0, "Bütün modüller → aynı hedef",
+                 "Modül " + (p.modules.length ? p.modules.join(", ") : "—") + " (" + p.motors +
+                 " motor) birlikte, tek işlem." +
+                 (p.excluded.length ? ("\nAktif arızası olduğu için HARİÇ: Modül " +
+                                       p.excluded.join(", ")) : ""),
+                 "Bütün modülleri", "")
+    }
 
     function openMotor(m) {
+        page.padAll = false
         var mi = page.info.motors[m - 1]
         var meas = mi.known ? (mi.mm + " mm (" + (page.info.current ? "ölçülen" : "son bilinen") +
                                ", " + page.ageText(page.info.ageS) + ")") : "bilinmiyor"
@@ -60,9 +79,17 @@ Item {
     NumPad {
         id: pad
         objectName: "numPad"
-        blockReason: app.testerMoveBlockReason
+        blockReason: page.padAll ? app.allValueBlockReason : app.testerMoveBlockReason
         homeBlockReason: app.testerHomeBlockReason
         onAccepted: function(v) {
+            if (page.padAll) {
+                if (pad.session !== app.sessionId) {
+                    app.logUi("Tuş takımı bağlamı değişti; komut gönderilmedi")
+                    return
+                }
+                confirm.askAll(v)
+                return
+            }
             if (!page.contextOk(pad.sid, pad.session)) {
                 app.logUi("Motor paneli bağlamı değişti; komut gönderilmedi")
                 return
@@ -81,6 +108,24 @@ Item {
         property int csid: 0
         property int motor: 0
         property int session: -1
+        property var mods: []
+        property int value: 0
+        function askAll(v) {
+            var p = app.allToValuePlan()
+            confirm.action = "allValue"
+            confirm.csid = 0
+            confirm.motor = 0
+            confirm.value = v
+            confirm.mods = p.modules.slice()
+            confirm.session = app.sessionId
+            show("Bütün modülleri " + v + " mm'ye götür",
+                 "Modül " + p.modules.join(", ") + " (" + p.motors + " motor) " + v +
+                 " mm hedefine BİRLİKTE gidecek (her modülde 1 sn kademeli, ~150 sn'ye kadar)." +
+                 (p.excluded.length ? ("\nAktif arızası olduğu için hareket ETMEYECEK: Modül " +
+                                       p.excluded.join(", ") + ".") : "") +
+                 "\nBu arayüzden hareket durdurulamıyor. Kalıp alanını boşaltın.",
+                 "Götür", "Vazgeç", Theme.actionWarn)
+        }
         function ask(what, s, m) {
             confirm.action = what
             confirm.csid = s
@@ -104,6 +149,14 @@ Item {
                      "Referans al", "Vazgeç", Theme.actionWarn)
         }
         onAccepted: {
+            if (action === "allValue") {
+                if (session !== app.sessionId || !page.sameList(mods, app.allToValuePlan().modules)) {
+                    app.logUi("Onay bağlamı değişti (modül listesi/bağlantı); komut gönderilmedi")
+                    return
+                }
+                app.startAllToValueConfirmed(mods, value)
+                return
+            }
             if (!page.contextOk(csid, session)) {
                 app.logUi("Onay bağlamı değişti; komut gönderilmedi")
                 return
@@ -131,7 +184,7 @@ Item {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
-                spacing: 10
+                spacing: 8
                 Text { text: "Modüller"; color: Theme.text; font.bold: true; font.pixelSize: Theme.fsTitle }
                 GridLayout {
                     id: modGrid
@@ -200,6 +253,17 @@ Item {
                     disabledReason: "bağlantı yok"
                     onClicked: app.requestStatus(page.sid)
                 }
+                // v2.3.1: butun moduller ayni hedefe (tek islem; arizali moduller haric)
+                TouchButton {
+                    objectName: "btnAllModules"
+                    Layout.fillWidth: true
+                    dense: true
+                    text: "Bütün modülleri hedefe götür"
+                    color: Theme.actionWarn
+                    enabled: app.allValueBlockReason === ""
+                    disabledReason: app.allValueBlockReason
+                    onClicked: page.openAll()
+                }
 
                 Rectangle {
                     objectName: "guideBox"
@@ -215,10 +279,9 @@ Item {
                             objectName: "guideText"
                             width: parent.width
                             wrapMode: Text.WordWrap
-                            text: "• Motora dokunun: hedef girin veya referans alın (" +
-                                  app.safeMinMm + "–" + app.safeMaxMm + " mm).\n" +
-                                  "• Ölçülen: güncel durum sorgusu. Son bilinen: güncel değil.\n" +
-                                  "• Hedef: son kabul edilen komut."
+                            // aralik (10-590 mm) tus takiminda yazar; burada kisa tutulur
+                            text: "• Motora dokun: hedef ya da referans.\n" +
+                                  "• Ölçülen: güncel · Son bilinen: eski."
                             color: Theme.textDim; font.pixelSize: Theme.fsSmall; lineHeight: 1.15
                         }
                     }

@@ -69,6 +69,21 @@ motorlar arası ~70 mm fark korunur, ama mutlak seviye 300 civarına taşınır.
 | Harita "Satır 0 · Sütun 0" | İç indeks gösteriliyordu. | Operatöre 1'den. |
 | USB takılı değilken 2 dosya bulundu; "USB'yi çıkar" listeyi sildi | Pi'nin SD kartı lsblk'da HOTPLUG=1; "hotplug = USB" varsayımı SD kartın kökünü (`/`) taradı → `~/stl/kamber_orta_70mm.stl` ve repo içindeki `surface_2.stl`. Çıkar hiçbir şeyi çıkarmadı/silmedi (yalnız uygulamanın bağladıklarını çıkarır), yalnız liste temizlendi. | Yalnız `TRAN=usb` disk; mmcblk/nvme/zram/loop hariç; sistem bağlama noktası (`/`, `/boot*`, …) taşıyan disk tümden hariç; mevcut bağlama yalnız `/media`, `/run/media`, `/mnt` altındaysa kullanılır. 4 yeni test. |
 
+## v2.3.1 — gerçek donanım ilk bağlantı sonrası (2026-11-28, kullanıcı kararı)
+
+İlk bağlantıda kutular test cihazından kalma `F` durumları taşıyordu; K15/K16 yüzünden tek bir
+arızalı motor (Modül 11 / Motor 8) bütün makineyi kilitledi, kurtarma için enerji kesmek gerekti.
+Kullanıcı test aşamasında bu kilitlerin kaldırılmasını istedi; kapsamlı biçimde gevşetildi:
+
+| # | Karar | Önceki | Yeni |
+|---|---|---|---|
+| K45 | Arıza (F) kilidinin kapsamı (K16'nın F kısmı) | Herhangi bir modülde F → BÜTÜN hareket kilitli | F yalnız **kendi modülünü** kilitler. Kapsamında arızalı modül olan işlem (BAŞLA dahil) yine kapalı. Başka modülde hareket sürüyorsa genel hareket kilidi (`_motion_issue`) aynen geçerli. U2/COMM/SYNC/LINK/DATA uyarıları global kalır. |
+| K46 | Arızadan kurtarma (K15) | F varken referans dahil her şey kilitli; enerji kesmek gerekir | Arıza "Uyarıyı gördüm" ile **onaylandıysa** o modüle (veya bütün modüllere) **referans alma** serbest. Firmware HOME komutuyla ARIZA'dan çıkar. Not: motoru/encoder'ı çalışmayan sokette referans "tamamlandı" görünebilir (encoder durdu = dipte; Bulgu 12) — sonraki hareket yine arızaya düşer. |
+| K47 | Bütün modüller aynı hedefe | Yok (yalnız tek modül 300 mm) | Bakım → "Bütün modülleri hedefe götür": tuş takımı (10–590) → onay → **tek işlem**, modüller birlikte (her modülde 1 sn kademeli). Aktif arızası olan modüller **hariç** ve onayda listelenir. Modülün tamamına referans şart. Onay bağlamı (modül listesi, oturum) K32 gibi. |
+
+Testler: `tests/test_maintenance_v231.py` (7), `qmlui_tests.AllModulesUiTest`.
+Bakım kılavuz metni kısaltıldı (yeni buton 1080p'ye sığsın; aralık tuş takımında yazıyor).
+
 ## Bilinen sınırlar / açık
 
 - 3D'de ham STL görünümü yok (ertelendi, v2.2'den).

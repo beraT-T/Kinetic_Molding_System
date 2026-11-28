@@ -395,6 +395,33 @@ class MapAnd3DTest(unittest.TestCase):
                             "surukleme kamerayi (gorunen sahneyi) hareket ettirmedi")
 
 
+class AllModulesUiTest(unittest.TestCase):
+    """v2.3.1: Bakim -> 'Bütün modülleri hedefe götür' -> tus takimi -> onay -> ALL (tek islem)."""
+
+    def test_all_modules_to_590_by_touch(self):
+        u = ready(modules=(1, 2))
+        u.tab(1)
+        b = u.must("btnAllModules")
+        self.assertTrue(b.isEnabled(), b.property("disabledReason"))
+        u.tap(b)
+        pad = u.must("numPad")
+        self.assertTrue(u.shown(pad))
+        self.assertIn("Bütün modüller", pad.property("title"))
+        for k in "590":
+            u.tap("padKey_" + k)
+        acc = u.must("padAccept")
+        self.assertIn("Bütün modülleri 590", acc.property("text"))
+        self.assertFalse(u.shown(u.must("padHome")), "tum moduller kipinde referans butonu olmamali")
+        u.tap(acc)
+        dlg = u.must("testerConfirm")
+        self.assertTrue(u.shown(dlg))
+        self.assertIn("1, 2", dlg.property("message"))
+        m = u.r.mark()
+        u.tap("testerConfirm_accept")
+        u.run_s(2)
+        self.assertEqual(motion(u.r.sent_since(m)), ["ALL:01:590", "ALL:02:590"])
+
+
 class ZzNoQmlWarningsTest(unittest.TestCase):
     """Siniflar alfabetik kosar: bu sinif EN SONDA kosmali ki butun testlerin
     Qt uyarilarini kapsasin (v2.3: once ortadaydi, sonraki siniflari kacirirdi)."""

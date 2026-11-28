@@ -155,8 +155,10 @@ Ana fikir: **arayüz bilmediği bir şeyi bildiğini iddia etmez.** Gerekçeler/
   `SETID` kilitli, tanınmayan fiil red. Bakım hedefleri 10–590 mm.
 - **Kilit:** işlem sürüyor, hareket komutu yolda, bilinen herhangi bir modülde M/H veya komut
   sonrası durgunluk doğrulanmadı, veri eski/eksik (U2ERR), cevap sırası belirsiz, senkron dışı,
-  aktif alarm (F/U2/COMM/SYNC/LINK/DATA), bu oturumda görülmüş modül cevap vermiyor, referanssız
-  (MOV/ALL/ARR: **modülün tamamına** referans; tek motor referansı yetmez, K31) → hareket yok.
+  aktif alarm (U2/COMM/SYNC/LINK/DATA global; **F yalnız kendi modülünü** kilitler - v2.3.1 K45),
+  bu oturumda görülmüş modül cevap vermiyor, referanssız (MOV/ALL/ARR: **modülün tamamına**
+  referans; tek motor referansı yetmez, K31) → hareket yok. Onaylanmış F'de o modüle referans
+  alma serbest (K46). Bakım: "Bütün modülleri hedefe götür" tek işlem, arızalılar hariç (K47).
 - **Kabul ≠ tamamlanma:** yazma başarılı + bu işleme ait ACK + **ACK'ten sonra istenmiş** ve **cevap
   sırası kurulmuş** taze STAT + 9 geçerli token (`^[IMHSF]\d+$`) + tolerans (±2 mm; HOME ≈0).
   `*ERR`/ACK zaman aşımı/yazma hatası/yazma takılması → işlem biter, kalan modüllere gönderilmez,
