@@ -107,7 +107,7 @@ seri yazma takılmaz (takılırsa bağlantı düşer). Gerçek RS-485 hattında 
 ## Dağıtım (Pi)
 
 ```bash
-PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.0 ./deploy_pi.sh
+PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.3 ./deploy_pi.sh
 ```
 
 Pi'deki dal `DEPLOY_BRANCH` değilse, izlenen dosyalarda değişiklik varsa, Pi HEAD beklenen commit

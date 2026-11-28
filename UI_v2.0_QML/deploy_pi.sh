@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Adaptif Kalip UI (PySide6 + QML) - Pi'ye deploy + uzaktan dogrulama.
 #
-#   PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.0 ./deploy_pi.sh
+#   PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.3 ./deploy_pi.sh
 #
 # Ortam degiskenleri:
 #   PI_HOST        (zorunlu) ssh hedefi (sabit gomulmez)
@@ -30,7 +30,7 @@ EXPECTED="${DEPLOY_COMMIT:-}"
 REPO="${PI_REPO:-/home/berat/Kinetic_Molding_System}"
 SSH_OPTS=(-o ConnectTimeout=10 -o BatchMode=yes)
 
-[ -n "$PI_HOST" ] || fail "PI_HOST ayarli degil. Ornek: PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.0 $0"
+[ -n "$PI_HOST" ] || fail "PI_HOST ayarli degil. Ornek: PI_HOST=berat@192.168.88.244 DEPLOY_BRANCH=ui_v2.3 $0"
 [ -n "$BRANCH" ] || fail "DEPLOY_BRANCH ayarli degil (kiosk dali, ornek: ui_v2.0)."
 # uzak komut satirina girecek degerler: yalniz guvenli karakterler (enjeksiyon yok)
 [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]] || fail "gecersiz dal adi: $BRANCH"

@@ -128,9 +128,8 @@ home bitmeden hareket komutu göndermek sıfır referansını bozar.
   hızlandırmalı. `main.py` → `backend/controller.py` (QML köprüsü) + `link.py` (tek seri
   yönetici) + `protocol.py` + `serial_manager.py` + `hmi_config.py` + `stl_interpolator.py`;
   `qml/` arayüz. Protokol v5.1. Çalıştırma: `python3 main.py [--fullscreen] [--demo]`.
-  Ayrıntı: `UI_v2.0_QML/README.md`. Branch: `ui_v2.0` (kiosk), `ui_v2.2` (v2.2 turu),
-  `claude/ui-v2.2-bulgu-duzeltme` (PR #1), `ui_v2.3` (v2.3: proje/parça + USB; henüz deploy
-  edilmedi).
+  Ayrıntı: `UI_v2.0_QML/README.md`. Branch: **`ui_v2.3` (KIOSK, 2026-11-28'den beri)**,
+  `ui_v2.0` (eski kiosk, geri dönüş için), `ui_v2.2`, `claude/ui-v2.2-bulgu-duzeltme` (PR #1).
 - **v2.3 (proje/parça + USB):** model artık bir PROJE içindeki PARÇA'dan gelir
   (`backend/projects.py`; kök `~/kalip_projeler`, `KALIP_PROJECTS_DIR` ile değişir). Parça no serbest
   metin (proje içinde benzersiz, Türkçe büyük/küçük duyarsız); STL proje klasörüne **kopyalanır**;
@@ -267,13 +266,15 @@ Arayüz gerçek panelde çalışıyor: **Pi 5, Raspberry Pi OS Lite 64-bit (Trix
 15.6" 1080p dokunmatik**, `cage` (Wayland kiosk compositor) altında fullscreen.
 
 - **Pi:** `berat@192.168.88.244` (parolasız SSH anahtarı). Repo: `/home/berat/Kinetic_Molding_System`,
-  branch `ui_v2.0`. venv: `UI_v2.0_QML/venv`. Log: `/home/berat/kalip.log`.
+  branch `ui_v2.3` (geri dönüş: `git checkout ui_v2.0` + kiosk restart). venv: `UI_v2.0_QML/venv`.
+  Log: `/home/berat/kalip.log`. Simülasyon demosu için ayrıca `~/kalip-demo-20261127` (worktree) +
+  `~/.kalip-demo` bayrağı (`.profile` yedeği `~/.profile.kalip-demo-oncesi`); bayrak yokken gerçek kiosk.
 - **Kiosk:** tty1 otomatik giriş → `/usr/local/bin/kalip` → `cage -- python3 main.py --fullscreen`.
   Yeniden başlat: `sudo systemctl restart getty@tty1` (parolasız izinli).
 - **Deploy akışı:** push → Pi'de `git pull --ff-only` → **offscreen QML kontrolu**
   (`QT_QPA_PLATFORM=offscreen venv/bin/python3 main.py`, kiosk'a dokunmadan sozdizimi/binding/
   traceback yakalar; Quick3D "isApiRhiBased ... not functional" BEKLENEN) → kiosk restart → `kalip.log`.
-  Kolaylik: `PI_HOST=... DEPLOY_BRANCH=ui_v2.0 UI_v2.0_QML/deploy_pi.sh` — Pi dalı/commit'i
+  Kolaylik: `PI_HOST=... DEPLOY_BRANCH=ui_v2.3 UI_v2.0_QML/deploy_pi.sh` — Pi dalı/commit'i
   beklenenden farkliysa, yerel degisiklik varsa veya QML kontrolu (`tests/qml_load_check.py`)
   basarisizsa DURUR ve kiosk'u yeniden BASLATMAZ.
 
