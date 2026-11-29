@@ -84,6 +84,17 @@ Kullanıcı test aşamasında bu kilitlerin kaldırılmasını istedi; kapsamlı
 Testler: `tests/test_maintenance_v231.py` (7), `qmlui_tests.AllModulesUiTest`.
 Bakım kılavuz metni kısaltıldı (yeni buton 1080p'ye sığsın; aralık tuş takımında yazıyor).
 
+## v2.3.2 — düzlemle indirme (2026-11-29, kullanıcı isteği; firmware değişmedi)
+
+| # | Karar |
+|---|---|
+| K48 | Bilinen ve doğrulanmış bir şekilden "Referans al" → **düzlemle indirme**: yukarıdan `PLANE_STEP_MM` (75) adımlarla inen bir düzlem; her aşamada yalnız düzlemin ÜSTÜNDEKİ motorların modüllerine `ARR` gider (hedef = min(şekil, düzlem)); düzlemin altındaki motorlar **kendi son hedeflerini aynen** alır → firmware hatası STOP_BAND içinde, hareket yok. Düzlem en alta inince normal `HOME`. Koşul: her modül referanslı, son hedefler biliniyor (10–590), son durum tam ve her motor hedefinde; arıza (F) varsa düz `HOME`. Onay penceresi hangi kipi gösterdiyse o çalışır (`startHomeAllConfirmedMode`, K32). Süre: 2 modül/590 mm'den sahte saatte 215 sn (düz HOME ~160 sn); 16 modülde aşama başına ~16 sn ek doğrulama. `hmi_config.PLANE_HOME_ENABLED` ile kapatılabilir. |
+
+Neden: firmware her modülde motorları 1 sn arayla kaldırıyor; düz HOME'da alçak motorlar hemen,
+yüksek komşuları 8 sn'ye kadar sonra iniyor → membranda geçici ek gerilme. Düzlemle indirmede alçak
+motor, düzlem kendisine gelene kadar bekler; komşu farkları hiçbir anda başlangıçtakini adım boyundan
+fazla aşamaz. Testler: `tests/test_plane_home.py` (5), `qmlui_tests.PlaneHomeUiTest`.
+
 ## Bilinen sınırlar / açık
 
 - 3D'de ham STL görünümü yok (ertelendi, v2.2'den).

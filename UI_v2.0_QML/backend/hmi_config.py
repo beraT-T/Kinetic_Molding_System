@@ -15,6 +15,17 @@ HOME_ZERO_TOL_MM = 2       # K2: HOME sonrasi "sifirda" sayilma toleransi
 MOTORS_PER_MODULE = 9
 MAX_MODULES = 16
 
+# ---------------- duzlemle indirme (v2.3.2, firmware degismeden) ----------------
+# "Referans al" bilinen bir sekilden baslarsa: yukaridan inen bir DUZLEM gibi; her asamada
+# yalniz duzlemin ustundeki motorlar duzleme iner (ARR), alttakiler kendi hedeflerini
+# AYNEN geri alir (hareket yok). En altta normal HOME. Kucuk adim = gercek duzleme daha
+# yakin ama daha uzun surer. MOTOR_SPEED / STAGGER yalniz SURE TAHMINI icin.
+PLANE_HOME_ENABLED = True
+PLANE_STEP_MM = 75
+MOTOR_SPEED_MM_S = 4.0
+MODULE_STAGGER_S = 8.0           # 9 motor, 1 sn kademe (firmware STAGGER_MS)
+HOME_SETTLE_S = 4.2              # firmware HOME_GRACE 3 s + HOME_SETTLE 1,2 s
+
 # ---------------- seri hat / zamanlama ----------------
 # RS485 9600 baud ~960 bayt/sn. STAT sorgu+cevap ~63 bayt ~66 ms; U3 cevap vermeden
 # once U2'yi en fazla 1500 ms bekler (firmware U2_Cmd timeout) -> cevap <= ~1,6 sn.

@@ -422,6 +422,32 @@ class AllModulesUiTest(unittest.TestCase):
         self.assertEqual(motion(u.r.sent_since(m)), ["ALL:01:590", "ALL:02:590"])
 
 
+class PlaneHomeUiTest(unittest.TestCase):
+    """v2.3.2: sekilden sonra 'Referans al' onayi duzlemle indirmeyi anlatir ve onu baslatir."""
+
+    def test_home_confirm_shows_plane_mode(self):
+        u = UiRig(modules=(1, 2))
+        u.r.setup(grid=None)
+        u.r.set_grid([300] * 72 + [500] * 72)
+        u.r.settle()
+        u.r.c.startProduction()
+        u.r.run_until(lambda: u.r.results and not u.c.busy, max_s=900)
+        u.r.settle()
+        u.pump()
+        u.close_info()
+        self.assertTrue(u.c.productionPlan["planeHome"]["enabled"])
+        u.tab(0)
+        u.tap("btnHomeAll")
+        dlg = u.must("mainConfirm")
+        self.assertTrue(u.shown(dlg))
+        self.assertIn("düzlem", dlg.property("title"))
+        m = u.r.mark()
+        u.tap("mainConfirm_accept")
+        u.run_s(3)
+        sent = motion(u.r.sent_since(m))
+        self.assertTrue(sent and sent[0].startswith("ARR:"), sent)
+
+
 class ZzNoQmlWarningsTest(unittest.TestCase):
     """Siniflar alfabetik kosar: bu sinif EN SONDA kosmali ki butun testlerin
     Qt uyarilarini kapsasin (v2.3: once ortadaydi, sonraki siniflari kacirirdi)."""

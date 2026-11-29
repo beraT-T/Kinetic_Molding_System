@@ -159,6 +159,8 @@ Ana fikir: **arayüz bilmediği bir şeyi bildiğini iddia etmez.** Gerekçeler/
   bu oturumda görülmüş modül cevap vermiyor, referanssız (MOV/ALL/ARR: **modülün tamamına**
   referans; tek motor referansı yetmez, K31) → hareket yok. Onaylanmış F'de o modüle referans
   alma serbest (K46). Bakım: "Bütün modülleri hedefe götür" tek işlem, arızalılar hariç (K47).
+  **Düzlemle indirme (K48):** bilinen şekilden "Referans al" = 75 mm adımlı inen düzlem (ARR ile;
+  düzlem altındaki motorlara kendi hedefi aynen gider) + en altta HOME; firmware değişmedi.
 - **Kabul ≠ tamamlanma:** yazma başarılı + bu işleme ait ACK + **ACK'ten sonra istenmiş** ve **cevap
   sırası kurulmuş** taze STAT + 9 geçerli token (`^[IMHSF]\d+$`) + tolerans (±2 mm; HOME ≈0).
   `*ERR`/ACK zaman aşımı/yazma hatası/yazma takılması → işlem biter, kalan modüllere gönderilmez,

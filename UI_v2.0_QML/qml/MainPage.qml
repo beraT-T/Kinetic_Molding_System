@@ -64,6 +64,7 @@ Item {
         property var mods: []
         property int modelId: 0
         property int session: -1
+        property bool plane: false            // referans: duzlemle indirme kipi (v2.3.2)
         function ask(what) {
             confirmDialog.action = what
             var p = app.productionPlan
@@ -92,10 +93,22 @@ Item {
                          "parça şekli uygulanacak (~150 sn'ye kadar)." + stop,
                          "Başla", "Vazgeç", Theme.actionStart)
             }
-            else
-                show("Referans al",
-                     mods + "\nBütün motorlar geri çekilip referans alacak (~150 sn'ye kadar)." + stop,
-                     "Referans al", "Vazgeç", Theme.warn)
+            else {
+                var ph = p.planeHome
+                confirmDialog.plane = !!(ph && ph.enabled)
+                if (confirmDialog.plane)
+                    show("Referans al: düzlemle indirme",
+                         mods + "\nYukarıdan inen bir düzlem gibi: önce en yüksek motorlar iner, " +
+                         "alttakiler düzlem kendilerine gelene kadar bekler (" + ph.stages +
+                         " aşama, " + ph.step + " mm adım, en yüksek " + ph.top + " mm). " +
+                         "Düzlem en alta inince referans alınır. Tahmini süre ~" +
+                         Math.max(1, Math.ceil(ph.estimateS / 60)) + " dk." + stop,
+                         "Referans al", "Vazgeç", Theme.warn)
+                else
+                    show("Referans al",
+                         mods + "\nBütün motorlar geri çekilip referans alacak (~150 sn'ye kadar)." + stop,
+                         "Referans al", "Vazgeç", Theme.warn)
+            }
         }
         onAccepted: {
             var why = page.contextChange()
@@ -104,7 +117,7 @@ Item {
                 return
             }
             if (action === "production") app.startProductionConfirmed(mods, modelId)
-            else app.startHomeAllConfirmed(mods)
+            else app.startHomeAllConfirmedMode(mods, plane)
         }
     }
 

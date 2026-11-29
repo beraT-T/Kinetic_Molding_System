@@ -35,6 +35,8 @@ from hmi_config import (TARGET_TOL_MM, HOME_ZERO_TOL_MM, MOTORS_PER_MODULE, MAX_
                         PING_TIMEOUT_MS, PING_GUARD_MS, QUERY_TIMEOUT_MS, COMM_FAIL_LIMIT, SYNC_CONFIRM,
                         OP_PHASE_TIMEOUT_S, SERIAL_LINE_QUEUE_MAX, SAFE_MIN_MM, SAFE_MAX_MM,
                         USER_QUERY_MAX, WRITE_DONE_TIMEOUT_MS,
+                        PLANE_HOME_ENABLED, PLANE_STEP_MM, MOTOR_SPEED_MM_S, MODULE_STAGGER_S,
+                        HOME_SETTLE_S,
                         data_stale_s, load_machine_config)
 from link import SerialLink, Request
 from serial_manager import SerialManager, port_label
@@ -1257,7 +1259,78 @@ class Controller(QObject):
         if reason:
             self._reject("Referans alma başlatılmadı", reason)
             return
-        self._start_op("home_all", [self._phase_home(scope)], scope, "")
+        stages, _why = self._plane_plan(scope)
+        if stages is None:
+            self._start_op("home_all", [self._phase_home(scope)], scope, "")
+            return
+        # v2.3.2 DUZLEMLE INDIRME: en yuksek motorlar once; alttakiler duzlem gelene kadar bekler
+        phases = [self._phase_arr(cmds, label=f"Düzlemle indiriliyor: {lvl} mm")
+                  for lvl, cmds in stages]
+        phases.append(self._phase_home(scope, label="Referans alınıyor (düzlem en altta)"))
+        self._log(f"Düzlemle indirme: {len(stages)} aşama, {PLANE_STEP_MM} mm adım, "
+                  f"en yüksek {stages[0][0] + PLANE_STEP_MM} mm")
+        self._start_op("home_all", phases, scope, "")
+
+    def _plane_plan(self, scope):
+        """Duzlemle indirme asamalari [(duzlem_mm, {sid: 9 hedef})] veya (None, sebep).
+        Yalniz BILINEN ve DOGRULANMIS bir sekilden: her modul referansli, son kabul edilen
+        hedefler biliniyor (10-590), son durum tam ve her motor hedefinde (S, tolerans).
+        Duzlemin altindaki motorlara KENDI hedefi aynen gonderilir -> firmware hata
+        STOP_BAND icinde oldugu icin hemen SETTLED (hareket yok). Ariza (F) varsa duz HOME."""
+        if not PLANE_HOME_ENABLED:
+            return None, "kapalı"
+        if not scope:
+            return None, "modül yok"
+        h0 = {}
+        faulted = {a["sid"] for a in self._active_alarms() if a["kind"] == "F"}
+        for sid in scope:
+            m = self._mods.get(sid)
+            if sid in faulted:
+                return None, f"Modül {sid}: aktif arıza"
+            if m is None or not m.homed or not m.complete:
+                return None, f"Modül {sid}: bilinen şekil yok"
+            if any(t is None or t < SAFE_MIN_MM or t > SAFE_MAX_MM for t in m.targets):
+                return None, f"Modül {sid}: şekil hedefi bilinmiyor"
+            for i, mt in enumerate(m.motors):
+                if mt is None or mt[0] != "S" or abs(mt[1] - m.targets[i]) > TARGET_TOL_MM:
+                    return None, f"Modül {sid}: motorlar son hedefte değil"
+            h0[sid] = [int(t) for t in m.targets]
+        top = max(max(v) for v in h0.values())
+        stages = []
+        lvl = top - PLANE_STEP_MM
+        while lvl > SAFE_MIN_MM:
+            cmds = {s: [min(t, lvl) for t in v] for s, v in h0.items() if max(v) > lvl}
+            stages.append((int(lvl), cmds))
+            lvl -= PLANE_STEP_MM
+        if not stages:
+            return None, "şekil zaten alçak"
+        return stages, ""
+
+    def _plane_info(self, scope):
+        stages, why = self._plane_plan(scope)
+        if stages is None:
+            return {"enabled": False, "why": why, "stages": 0, "estimateS": 0,
+                    "step": PLANE_STEP_MM}
+        n = max(1, len(self._get_known()))
+        per = PLANE_STEP_MM / MOTOR_SPEED_MM_S + MODULE_STAGGER_S + n * POLL_TICK_MS / 1000.0
+        last = min(PLANE_STEP_MM + SAFE_MIN_MM, stages[-1][0])
+        home = last / MOTOR_SPEED_MM_S + HOME_SETTLE_S + MODULE_STAGGER_S + n * POLL_TICK_MS / 1000.0
+        return {"enabled": True, "why": "", "stages": len(stages),
+                "estimateS": int(len(stages) * per + home), "step": PLANE_STEP_MM,
+                "top": stages[0][0] + PLANE_STEP_MM}
+
+    @Slot("QVariantList", bool)
+    def startHomeAllConfirmedMode(self, modules, plane):
+        """Onay penceresi hangi kipi (duzlemle / duz) GOSTERDIYSE o calisir; kip degistiyse
+        baslatilmaz (K32 onay baglami)."""
+        mods = sorted(int(x) for x in modules)
+        if mods != self._get_active():
+            return self._context_changed(
+                f"modül listesi ({_ids_text(mods) or '—'} → {_ids_text(self._get_active()) or '—'})")
+        now_plane = self._plane_plan(self._get_active())[0] is not None
+        if bool(plane) != now_plane:
+            return self._context_changed("referans alma kipi (düzlemle indirme)")
+        self.startHomeAll()
 
     @Slot(int)
     def startSendSelected(self, slave_id):
@@ -2261,6 +2334,7 @@ class Controller(QObject):
             "lost": self._lost(), "seen": sorted(self._session_seen),
             "modules": list(active), "motors": len(active) * MOTORS_PER_MODULE,
             "needHome": [s for s in active if not self._mods[s].homed],
+            "planeHome": self._plane_info(active),
             "expected": list(exp) if exp else [], "expectedConfigured": bool(exp),
             "missing": sorted(set(exp) - set(active)) if exp else [],
         }
